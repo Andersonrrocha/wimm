@@ -1,6 +1,12 @@
 import { resolve } from 'path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
+import { resolveBuildEdition, widenConnectSrc } from './scripts/build-edition'
+
+// One codebase, two packages: see scripts/build-edition.ts and
+// src/shared/edition.ts. Fails the build on a bad WIMM_EDITION/WIMM_API_URL.
+const buildEdition = resolveBuildEdition(process.env)
+const editionDefine = { __WIMM_EDITION__: JSON.stringify(buildEdition.edition) }
 
 export default defineConfig({
   main: {
@@ -25,6 +31,7 @@ export default defineConfig({
         include: ['@wimm/api'],
       }),
     ],
+    define: editionDefine,
     build: {
       lib: {
         entry: resolve('src/main/index.ts'),
@@ -33,6 +40,7 @@ export default defineConfig({
   },
   preload: {
     plugins: [externalizeDepsPlugin()],
+    define: editionDefine,
     build: {
       lib: {
         entry: resolve('src/preload/index.ts'),
@@ -40,7 +48,22 @@ export default defineConfig({
     },
   },
   renderer: {
-    plugins: [react()],
+    plugins: [
+      react(),
+      {
+        name: 'wimm-hosted-csp',
+        transformIndexHtml: (html: string) =>
+          buildEdition.edition === 'hosted' ? widenConnectSrc(html, buildEdition.apiOrigin) : html,
+      },
+    ],
+    define: {
+      ...editionDefine,
+      // The hosted package talks to the operator's API over HTTP; the local
+      // one never reads this (its requests go through the embedded API).
+      ...(buildEdition.edition === 'hosted'
+        ? { 'import.meta.env.VITE_API_URL': JSON.stringify(buildEdition.apiUrl) }
+        : {}),
+    },
     build: {
       rollupOptions: {
         input: resolve('src/renderer/index.html'),

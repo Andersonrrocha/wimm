@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
+import { EDITION } from '../shared/edition'
 import type { IpcMainInvokeEvent } from 'electron'
 import { join } from 'path'
 import { pathToFileURL } from 'url'
@@ -875,7 +876,10 @@ async function runApp(): Promise<void> {
 
   profileDir = join(app.getPath('userData'), 'profiles')
 
-  const shouldContinue = await decideAndOpenProfiles()
+  // The hosted (login) package never opens a local profile: with no
+  // `localApiHandle`, `local-api:get-mode` answers 'hosted' and the
+  // renderer goes straight to sign-in against the baked-in server.
+  const shouldContinue = EDITION === 'hosted' ? true : await decideAndOpenProfiles()
   if (!shouldContinue) {
     // decideAndOpenProfiles already told the user what happened (a dialog,
     // for the corrupt-registry and failed-single-profile-open cases) --
@@ -886,7 +890,9 @@ async function runApp(): Promise<void> {
   }
 
   createWindow()
-  setupAutoUpdater(() => mainWindow)
+  // The public release feed carries the local package; it must never
+  // replace the hosted one, which the operator hands out himself.
+  if (EDITION === 'local') setupAutoUpdater(() => mainWindow)
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

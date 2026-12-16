@@ -17,7 +17,9 @@
     "electron.vite.config.*",
     "postcss.config.*",
     "src/main/**/*",
-    "src/preload/**/*"
+    "src/preload/**/*",
+    "src/shared/**/*",
+    "scripts/build-edition.ts"
   ],
   "exclude": ["node_modules", "**/*.spec.ts"]
 }

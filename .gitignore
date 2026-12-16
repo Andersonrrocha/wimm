@@ -34,6 +34,7 @@ coverage/
 apps/desktop/dist/
 apps/desktop/out/
 apps/desktop/release/
+apps/desktop/release-hosted/
 
 # Expo (mobile)
 apps/mobile/.expo/

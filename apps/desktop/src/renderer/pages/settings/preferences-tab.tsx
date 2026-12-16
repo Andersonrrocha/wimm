@@ -150,7 +150,11 @@ export function PreferencesTab(): JSX.Element {
             disabled={pending || !user}
             options={[
               { value: 'OFF', label: t('settings.aiModeOff') },
-              { value: 'SERVER', label: t('settings.aiModeServer') },
+              // The server's own key is a hosted extra granted per user;
+              // kept visible while selected so the current value still shows.
+              ...(user?.featureFlags?.includes('SERVER_AI') || aiMode === 'SERVER'
+                ? [{ value: 'SERVER', label: t('settings.aiModeServer') }]
+                : []),
               { value: 'BYOK', label: t('settings.aiModeByok') },
             ]}
             ariaLabel={t('settings.aiMode')}

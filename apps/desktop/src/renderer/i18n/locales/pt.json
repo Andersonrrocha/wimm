@@ -51,7 +51,11 @@
     "rememberMe": "Lembrar-me neste computador",
     "showPassword": "Mostrar senha",
     "hidePassword": "Ocultar senha",
-    "brandAlt": "Wimm — Where is my money?"
+    "brandAlt": "Wimm — Where is my money?",
+    "inviteCode": "Código de convite",
+    "inviteCodeHint": "Este servidor é só para convidados. Peça o código a quem administra.",
+    "inviteInvalid": "Código de convite inválido, expirado ou já usado.",
+    "registrationClosed": "Este servidor não está aceitando novas contas."
   },
   "settings": {
     "eyebrow": "Organização",

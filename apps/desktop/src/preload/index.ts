@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import { EDITION } from '../shared/edition'
 import type { ExportResult, ProfileBackups } from '../shared/backup-protocol'
 import type {
   ApiMode,
@@ -136,7 +137,8 @@ const profiles: ProfilesApi = {
   switch: (id: string) => ipcRenderer.invoke('profiles:switch', id),
 }
 
-contextBridge.exposeInMainWorld('profiles', profiles)
+// Absent in the hosted (login) package: it has no local profiles.
+if (EDITION === 'local') contextBridge.exposeInMainWorld('profiles', profiles)
 
 /**
  * The renderer's only way to reach export/restore (Phase 4c task 4) -- see
@@ -161,7 +163,8 @@ const backups: BackupsApi = {
     ipcRenderer.invoke('backups:restore', { profileId, fileName }),
 }
 
-contextBridge.exposeInMainWorld('backups', backups)
+// Absent in the hosted (login) package: it has no local profiles.
+if (EDITION === 'local') contextBridge.exposeInMainWorld('backups', backups)
 
 /**
  * The renderer's only way to reach the CSV column-mapping detection/apply

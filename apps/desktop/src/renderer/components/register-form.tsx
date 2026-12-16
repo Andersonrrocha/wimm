@@ -17,21 +17,26 @@ type RegisterFormProps = {
     email: string;
     password: string;
     rememberMe: boolean;
+    inviteCode?: string;
   }) => Promise<void>;
   loading: boolean;
   submitLabel: string;
+  /** Invite-only server: ask for the operator's code first. */
+  inviteRequired?: boolean;
 };
 
 export function RegisterForm({
   onSubmit,
   loading,
   submitLabel,
+  inviteRequired = false,
 }: RegisterFormProps): JSX.Element {
   const { t } = useTranslation();
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
+  const [inviteCode, setInviteCode] = useState("");
   const [showRules, setShowRules] = useState(false);
 
   const passwordRules = useMemo(
@@ -44,16 +49,33 @@ export function RegisterForm({
   const handleSubmit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
     if (!usernameOk || !passwordOk) return;
+    if (inviteRequired && inviteCode.trim().length === 0) return;
     void onSubmit({
       username: username.trim().toLowerCase().replace(/\s+/g, " "),
       email: email.trim().toLowerCase(),
       password,
       rememberMe,
+      ...(inviteRequired ? { inviteCode: inviteCode.trim() } : {}),
     });
   };
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
+      {inviteRequired && (
+        <Field label={t("auth.inviteCode")} hint={t("auth.inviteCodeHint")}>
+          <Input
+            type="text"
+            name="inviteCode"
+            autoComplete="off"
+            spellCheck={false}
+            value={inviteCode}
+            onChange={(e) => setInviteCode(e.target.value)}
+            placeholder="XXXX-XXXX-XXXX-XXXX"
+            required
+            maxLength={64}
+          />
+        </Field>
+      )}
       <Field
         label={t("auth.username")}
         error={
@@ -143,7 +165,12 @@ export function RegisterForm({
       <Button
         type="submit"
         variant="primary"
-        disabled={loading || !usernameOk || !passwordOk}
+        disabled={
+          loading ||
+          !usernameOk ||
+          !passwordOk ||
+          (inviteRequired && inviteCode.trim().length === 0)
+        }
         block
         className="mt-1"
       >

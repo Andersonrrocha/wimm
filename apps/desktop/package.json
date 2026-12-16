@@ -13,8 +13,9 @@
     "lint": "tsc --noEmit && tsc --noEmit -p tsconfig.scripts.json && tsc --noEmit -p tsconfig.spec.json",
     "pretest": "tsx ../../scripts/select-native-abi.ts node",
     "test": "jest",
-    "clean": "rm -rf out dist release",
-    "package": "electron-vite build && electron-builder"
+    "clean": "rm -rf out dist release release-hosted",
+    "package": "electron-vite build && electron-builder",
+    "package:hosted": "node scripts/package-hosted.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^10.0.0",

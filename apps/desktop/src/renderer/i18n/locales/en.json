@@ -51,7 +51,11 @@
     "rememberMe": "Remember me on this computer",
     "showPassword": "Show password",
     "hidePassword": "Hide password",
-    "brandAlt": "Wimm — Where is my money?"
+    "brandAlt": "Wimm — Where is my money?",
+    "inviteCode": "Invite code",
+    "inviteCodeHint": "This server is invite-only. Ask whoever runs it for a code.",
+    "inviteInvalid": "Invalid, expired or already used invite code.",
+    "registrationClosed": "This server is not accepting new accounts."
   },
   "settings": {
     "eyebrow": "Bookkeeping",
