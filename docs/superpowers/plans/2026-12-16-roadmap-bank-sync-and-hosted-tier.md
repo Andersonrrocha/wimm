@@ -189,3 +189,76 @@ bill is reconciled, any residual between the two is kept as an explicit, visible
 adjustment line on that bill (never silently spread over categories), so reports sum
 to what was actually paid while category detail is kept. Grouping uses `billId` when
 present and falls back to the closing-date window otherwise.
+
+## Step 4 findings — Pluggy REST API with real items (2026-12-16)
+
+Read with the owner's Meu Pluggy credentials, through the REST API (not the MCP).
+Structural only: no amounts, merchants or ids.
+
+**Items.** Three item ids were configured: Mercado Pago, Nubank and Banrisul, all
+`PERSONAL_BANK`, Open Finance, `status=UPDATED`, `executionStatus=SUCCESS`. **No
+Nubank PJ item was among them**, so PJ is still unverified. `consentExpiresAt` came
+back `null` on all three, so the yearly expiry cannot be predicted from the item:
+it is detected when it happens (`error.code` / `status`) and surfaced then.
+
+**`GET /transactions` is gone for this application.** It answers
+`410 ENDPOINT_DEPRECATED` (applications created after 2026-06-02; everyone else
+loses it on 2026-12-31). The integration uses `GET /v2/transactions`:
+`accountId`, `dateFrom`/`dateTo` (yyyy-mm-dd), and an opaque `next` query string
+to append until it is `null`. It rejects unknown parameters (no `pageSize`).
+`GET /bills` is unchanged (page-based).
+
+**Coverage per account type.**
+- Checking accounts (all three): every row has `description`, `amount`, `date`,
+  `type`, `status`, `category`, `operationType`, `paymentData`. Almost all `POSTED`.
+- Cards (all three): `creditCardMetadata` on every row. Posted rows carry
+  `billId` (100% of `POSTED`, 0% of `PENDING`). `installmentNumber` /
+  `totalInstallments` / `purchaseDate` on installment rows. `billPostDate`,
+  `billForecastDate`, `paymentType`, `transactionDateTime` on (nearly) all rows.
+- **`providerId` was absent on every row of every account**, Open Finance or not.
+  Deduplication therefore rests on date + amount + description (our fingerprint),
+  as planned for the fallback.
+- Bills: `dueDate`, **`billClosingDate`**, `totalAmount`, `payments[]`,
+  `financeCharges` on every bill. Closing→due is 5 days (Mercado Pago), 7–9
+  (Nubank), 10–12 (Banrisul).
+- Card-side bill payments: `type=CREDIT`, category `Credit card payment`,
+  `operationType=PAGAMENTO_FATURA` (Nubank, Mercado Pago) or `PAGAMENTO`
+  (Banrisul). Banrisul refunds come as `operationType=ESTORNO`.
+
+**Does REST close the Banrisul gap?**
+- Foreign currency: **yes.** All USD rows (Banrisul and Nubank) carry
+  `amountInAccountCurrency`.
+- Closing date: **yes.** `billClosingDate` is on every bill.
+- Grouping: **yes.** `billId` on every posted card row, so a purchase's bill is
+  known exactly instead of inferred from dates.
+- Masked descriptions: none seen through REST.
+- Installment numbers: in `creditCardMetadata` (Banrisul also keeps `NN/MM` in the
+  description on most of them). Installment rows are dated on the bill posting day
+  for Nubank and mostly for Banrisul, on the purchase date for Mercado Pago.
+- Bill total vs. itemised posted rows (payments excluded, refunds subtracted,
+  `amountInAccountCurrency` used): Nubank and Mercado Pago match to the cent (or
+  within 0.002%) on every bill but the two oldest, which lie before the data
+  window. Banrisul matches exactly on the two most recent and one more bill, and
+  is off by 0.4%–8% on others, more on the oldest bills (data window). So the
+  residual is smaller but not gone for Banrisul; the explicit bill-adjustment row
+  from step 3 stays the way to absorb it.
+
+**Pending rows are not imported.** Card rows are `PENDING` until their bill
+closes, then deleted and re-created as `POSTED`, and Banrisul's pre-posted next
+installment changes description when it posts (`NN/MM` appended). A pending row
+imported today would not share a fingerprint with its posted self, so it would
+duplicate. The sync imports `POSTED` rows only and reports how many pending rows
+it left for later (an `info` warning in the preview).
+
+**What the import does with each row.**
+- Kind from `type` (`DEBIT` → expense, `CREDIT` → income), never from the sign.
+- Amount: `amountInAccountCurrency` when the row's currency differs from the
+  account's, else `amount`. A foreign row without it is skipped with a warning.
+- Card rows with `billId`: the bill's `dueDate` and `billClosingDate` become the
+  row's own due date and billing cycle (each row can belong to a different bill,
+  so this is per row, not per import). A `billId` with no matching bill falls back
+  to the card's closing/due days, with a warning.
+- Card-side bill payments are imported as income on the card, so the existing
+  `MATCHING_LEGS` transfer suggestion pairs them with the checking-account debit.
+- Each sync is an `ImportBatch` with format `PLUGGY`, previewed first and
+  deduplicated by fingerprint like a file import.
