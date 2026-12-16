@@ -6,6 +6,7 @@ import type { OpenCardBill, OpenCardBillsResponse } from '@wimm/shared'
 import { apiClient } from '../lib/api-client'
 import { dateFnsLocaleForLang } from '../lib/date-fns-locale'
 import { formatMediumDate, formatShortDate } from '../lib/dates'
+import { descriptionShowsInstallment } from '../lib/installment-label'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 import { Panel } from './ui/panel'
@@ -133,7 +134,12 @@ function BillRow({ bill }: { bill: OpenCardBill }): JSX.Element {
                     <td className="whitespace-nowrap">{formatShortDate(item.date, dfLocale)}</td>
                     <td>
                       {item.description}
-                      {item.installmentTotal ? (
+                      {item.installmentTotal &&
+                      !descriptionShowsInstallment(
+                        item.description,
+                        item.installmentCurrent,
+                        item.installmentTotal,
+                      ) ? (
                         <span className="ml-1 text-fg-muted">
                           {item.installmentCurrent}/{item.installmentTotal}
                         </span>
