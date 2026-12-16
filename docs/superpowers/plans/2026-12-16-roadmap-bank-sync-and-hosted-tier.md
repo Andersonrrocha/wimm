@@ -96,6 +96,17 @@ credit card), Sicredi (credit card), Banrisul (credit card).
 4. **Meu Pluggy as an import source.** Per-profile credentials stored like the BYOK
    key; each sync lands as a previewed `ImportBatch` with fingerprint deduplication.
    Expiry of the yearly authorization surfaced to the user, not swallowed.
+   *Done 2026-12-16:* `apps/api/src/imports/pluggy/` (`/imports/pluggy/*`): credentials
+   encrypted with the profile's AI key secret, items by id, each Pluggy account linked
+   to one source of the matching type, `POST /imports/pluggy/preview` returns the
+   regular preview (format `PLUGGY`) and `POST /imports/commit` stores it, now with a
+   per-row `statementBilling`. Desktop: Settings → Bank sync, and a sync button on the
+   Import page for linked sources. Checked against the real API (three items): every
+   account synced, a second sync found nothing new, and the card payments paired
+   with the checking debits as `MATCHING_LEGS` suggestions. Open: pending card rows
+   are not imported (see findings); two genuinely identical rows on the same day
+   share a fingerprint and the second is skipped (same as file imports); no Nubank
+   PJ item was available to test.
 5. **Hosted tier.** Login package build, server-side per-user feature flags,
    invite-only registration, ChatGPT plan usage on the VPS (decision 3).
 
