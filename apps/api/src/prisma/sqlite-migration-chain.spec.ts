@@ -1,6 +1,5 @@
-import { readFileSync } from 'fs'
-import { join } from 'path'
 import { CHECK_CONSTRAINTS, type CheckConstraint } from './check-constraints'
+import { applySqliteMigrationChain } from './local/sqlite-migration-chain'
 
 // `@types/better-sqlite3` uses `export =`, which a plain `import` would need
 // either `esModuleInterop` or an import-equals form to consume correctly (see
@@ -9,7 +8,6 @@ import { CHECK_CONSTRAINTS, type CheckConstraint } from './check-constraints'
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const Database = require('better-sqlite3')
 
-const BASELINE = join(__dirname, '../../prisma/migrations-sqlite/0000_baseline/migration.sql')
 
 /**
  * Every table schema.sqlite.prisma declares, including the three that carry no
@@ -34,19 +32,19 @@ const ALL_TABLES = [
 ]
 
 /**
- * Every other test of the CHECK constraints (inject-check-constraints.spec.ts,
- * assert-schema-parity.ts) compares text. None of them ever asks SQLite
- * itself what it thinks a table looks like. This test does: it opens a real
- * in-memory database, executes the committed baseline exactly as a desktop
- * install would, and reads the resulting table definitions back out of
+ * inject-check-constraints.spec.ts compares text. This test asks SQLite
+ * itself what it thinks a table looks like: it opens a real in-memory
+ * database, executes the committed migration chain (the frozen baseline and
+ * every incremental migration after it) in the order a desktop install
+ * applies it, and reads the resulting table definitions back out of
  * `sqlite_master` — the artifact's real property, not its textual shape.
  */
-describe('SQLite baseline (executed)', () => {
+describe('SQLite migration chain (executed)', () => {
   it('creates every table with exactly the CHECK clauses CHECK_CONSTRAINTS declares for it', () => {
     const db = new Database(':memory:')
 
     try {
-      db.exec(readFileSync(BASELINE, 'utf8'))
+      applySqliteMigrationChain(db)
 
       const declaredByTable = new Map<string, CheckConstraint[]>()
       for (const table of ALL_TABLES) declaredByTable.set(table, [])

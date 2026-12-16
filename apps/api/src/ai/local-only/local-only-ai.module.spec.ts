@@ -19,18 +19,15 @@ import { ChatGptConnectionStore } from './chatgpt-connection.store'
 import { ChatGptOAuthProvider } from './chatgpt-oauth-provider'
 import type { ChatGptCredentials } from './chatgpt-token-exchange'
 import { LocalOnlyAiModule } from './local-only-ai.module'
+import { applySqliteMigrationChain } from '../../prisma/local/sqlite-migration-chain'
 
 const ROOT = '/tmp/wimm-local-only-ai-module-spec'
-const BASELINE = join(
-  __dirname,
-  '../../../prisma/migrations-sqlite/0000_baseline/migration.sql',
-)
 
 function freshDatabaseFile(): string {
   mkdirSync(ROOT, { recursive: true })
   const file = join(ROOT, `${randomUUID()}.db`)
   const db = new Database(file)
-  db.exec(readFileSync(BASELINE, 'utf8'))
+  applySqliteMigrationChain(db)
   db.close()
   return file
 }

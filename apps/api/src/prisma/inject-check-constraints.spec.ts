@@ -1,4 +1,4 @@
-import { injectCheckConstraints, renderCheck, stripForeignKeysPragma } from '../../scripts/inject-check-constraints'
+import { injectCheckConstraints, renderCheck, stripForeignKeysPragma, tableBlocks } from '../../scripts/inject-check-constraints'
 import { CHECK_CONSTRAINTS } from './check-constraints'
 
 /** Two tables sharing a `kind` column — the exact shape that breaks a global regex. */
@@ -102,7 +102,7 @@ describe('injectCheckConstraints', () => {
     // Recurrence, Source, Category, SystemCategorizationRule, CategorizationRule,
     // ImportBatch, InstallmentPlan, RefreshToken) never appear. This pins the tolerant
     // behavior the 3-table fixture above relies on: a missing table is silently
-    // skipped, not an error — the CLI (main(), covered separately) is what turns a
+    // skipped, not an error — the parity check and the migration generator are what turn a
     // silent skip into a hard failure.
     const userOnly = `CREATE TABLE "User" (
     "id" TEXT NOT NULL PRIMARY KEY,
@@ -271,9 +271,10 @@ CREATE TABLE "new_Transaction" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "userId" TEXT NOT NULL,
     "isProjected" BOOLEAN NOT NULL DEFAULT true,
+    "kind" TEXT NOT NULL,
     CONSTRAINT "Transaction_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
-INSERT INTO "new_Transaction" ("id", "userId", "isProjected") SELECT "id", "userId", "isProjected" FROM "Transaction";
+INSERT INTO "new_Transaction" ("id", "userId", "isProjected", "kind") SELECT "id", "userId", "isProjected", "kind" FROM "Transaction";
 DROP TABLE "Transaction";
 ALTER TABLE "new_Transaction" RENAME TO "Transaction";
 PRAGMA foreign_keys=ON;
@@ -313,5 +314,14 @@ PRAGMA defer_foreign_keys=OFF;
     const out = injectCheckConstraints(stripForeignKeysPragma(REBUILD_DDL))
     expect(out).not.toMatch(/PRAGMA\s+foreign_keys/i)
     expect(out).toContain('PRAGMA defer_foreign_keys=ON;')
+  })
+
+  it("injects the rebuilt table's own constraints into its new_X block", () => {
+    // An incremental migration rebuilds a table as `new_X` and renames it to
+    // `X`. Its CHECK constraints are X's; skipping the block (no table is
+    // literally named "new_Transaction") would bring the table back with none.
+    const out = injectCheckConstraints(stripForeignKeysPragma(REBUILD_DDL))
+    const kind = CHECK_CONSTRAINTS.find((c) => c.table === 'Transaction' && c.column === 'kind')!
+    expect(tableBlocks(out).get('new_Transaction')).toContain(renderCheck(kind))
   })
 })

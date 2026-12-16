@@ -18,7 +18,6 @@
  * correctly instead of erroring on the first table it doesn't contain, and a
  * constraint can never be written into a block other than its own.
  */
-import { readFileSync, writeFileSync } from 'fs'
 import { CHECK_CONSTRAINTS, type CheckConstraint } from '../src/prisma/check-constraints'
 
 /**
@@ -98,8 +97,20 @@ export function stripForeignKeysPragma(ddl: string): string {
   return ddl.replace(FOREIGN_KEYS_PRAGMA_LINE, '')
 }
 
+/**
+ * The table a `CREATE TABLE` block defines. An incremental migration that
+ * rebuilds table `X` (any change SQLite cannot `ALTER` in place) creates it as
+ * `new_X`, copies the rows across, drops `X` and renames `new_X` to `X` -- so
+ * the constraints that belong in a `new_X` block are `X`'s. Without this, the
+ * rebuilt table would silently come back with no CHECK constraints at all.
+ */
+export function constrainedTableName(blockTable: string): string {
+  return blockTable.startsWith('new_') ? blockTable.slice('new_'.length) : blockTable
+}
+
 export function injectCheckConstraints(ddl: string): string {
-  return ddl.replace(CREATE_TABLE_BLOCK, (block: string, table: string) => {
+  return ddl.replace(CREATE_TABLE_BLOCK, (block: string, blockTable: string) => {
+    const table = constrainedTableName(blockTable)
     const constraints = CHECK_CONSTRAINTS.filter((c) => c.table === table)
 
     return constraints.reduce((acc, c) => {
@@ -168,58 +179,3 @@ export function findConstraintProblems(ddl: string): string[] {
 
   return problems
 }
-
-/**
- * `injectCheckConstraints` silently skips any constraint whose table (or
- * column) is not present in the DDL — that tolerance is deliberate, it's what
- * lets a focused test fixture work. But the CLI is the last line of defense
- * before a hand-edited or drifted schema ships without a guarantee it was
- * meant to have, so here we verify every declared constraint actually landed
- * — in its own table's block, not merely somewhere in the file — before
- * trusting, or writing, the result.
- */
-function main(): void {
-  const file = process.argv[2]
-  if (!file) {
-    console.error('usage: inject-check-constraints <migration.sql>')
-    process.exit(1)
-  }
-
-  let injected: string
-  try {
-    // Strip first: `PRAGMA foreign_keys` lines live outside any `CREATE
-    // TABLE` block, so order relative to `injectCheckConstraints` doesn't
-    // change the result, but stripping first means the DDL handed to the
-    // rest of the pipeline (and to the parity/constraint checks below) is
-    // already in the shape the migration runner will accept.
-    injected = injectCheckConstraints(stripForeignKeysPragma(readFileSync(file, 'utf8')))
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err)
-    console.error(`Refusing to write ${file}: a CHECK constraint could not be injected:`)
-    console.error(`  - ${message}`)
-    console.error(
-      "A constraint that cannot be injected means the local SQLite database will not enforce that column's " +
-        'allowed values — writing a half-constrained baseline is worse than writing none.',
-    )
-    process.exit(1)
-  }
-
-  const problems = findConstraintProblems(injected)
-  if (problems.length > 0) {
-    console.error(`Refusing to write ${file}: CHECK constraints do not match what CHECK_CONSTRAINTS declares:`)
-    for (const p of problems) {
-      console.error(`  - ${p}`)
-    }
-    console.error(
-      "A constraint that isn't exactly where CHECK_CONSTRAINTS says it belongs means the local SQLite " +
-        "database will not enforce that column's allowed values — writing a half-constrained baseline is " +
-        'worse than writing none.',
-    )
-    process.exit(1)
-  }
-
-  writeFileSync(file, injected, 'utf8')
-  console.log(`Injected ${CHECK_CONSTRAINTS.length} CHECK constraints into ${file}`)
-}
-
-if (require.main === module) main()

@@ -8,7 +8,7 @@
  *
  * Structure:
  *  - "a real read and a real write" boots the whole root against a fresh
- *    SQLite database built from the committed Phase 1 baseline, seeds the
+ *    SQLite database built from the committed SQLite migration chain, seeds the
  *    one `User` row `ActiveProfileService` requires, and drives
  *    `SourcesController` -> `SourcesService` -> Prisma over real HTTP: list
  *    (empty), create (persists), list again (reflects the write). Real
@@ -28,7 +28,7 @@ import { INestApplication, Logger, ValidationPipe } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import { AiCategorizationMode, SourceType } from '@wimm/shared'
 import { randomUUID } from 'crypto'
-import { mkdirSync, readFileSync, rmSync } from 'fs'
+import { mkdirSync, rmSync } from 'fs'
 import type { AddressInfo } from 'node:net'
 import { join } from 'path'
 // `@types/better-sqlite3` uses `export =`, same reasoning as
@@ -51,9 +51,9 @@ import { PrismaService } from './prisma/prisma.service'
 import { SESSION_TOKEN_HEADER } from './profile/session-token'
 import type { CreateSourceDto } from './sources/dto/create-source.dto'
 import { SourcesService } from './sources/sources.service'
+import { applySqliteMigrationChain } from './prisma/local/sqlite-migration-chain'
 
 const ROOT = '/tmp/wimm-app-local-module-spec'
-const BASELINE = join(__dirname, '../prisma/migrations-sqlite/0000_baseline/migration.sql')
 
 // A fixed stand-in for `generateSessionToken()`'s output. This suite is not
 // testing the guard itself (see `session-token.guard.spec.ts` for that, and
@@ -74,13 +74,13 @@ const TEST_AI_KEY_ENCRYPTION_SECRET = 'app-local-module-spec-fixed-ai-key-encryp
 // so an assertion on the Authorization header is about this exact value.
 const ACCESS_TOKEN = 'SENTINEL-IMPORT-ROUTING-ACCESS-4f91ad'
 
-/** Builds a fresh SQLite file with the real, committed Phase 1 baseline applied. */
+/** Builds a fresh SQLite file with the real, committed SQLite migration chain applied. */
 function freshDatabaseFile(subdir: string): string {
   const dir = join(ROOT, subdir)
   mkdirSync(dir, { recursive: true })
   const file = join(dir, `${randomUUID()}.db`)
   const db = new Database(file)
-  db.exec(readFileSync(BASELINE, 'utf8'))
+  applySqliteMigrationChain(db)
   db.close()
   return file
 }

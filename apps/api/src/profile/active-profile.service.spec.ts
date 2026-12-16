@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto'
-import { mkdirSync, readFileSync, rmSync } from 'fs'
+import { mkdirSync, rmSync } from 'fs'
 import { join } from 'path'
 // `@types/better-sqlite3` uses `export =`, same reasoning as
 // open-local-database.ts: import-equals is required for the runtime value
@@ -7,16 +7,16 @@ import { join } from 'path'
 import Database = require('better-sqlite3')
 import { LocalPrismaService } from '../prisma/local/local-prisma.service'
 import { ActiveProfileService } from './active-profile.service'
+import { applySqliteMigrationChain } from '../prisma/local/sqlite-migration-chain'
 
 const ROOT = '/tmp/wimm-active-profile-service-spec'
-const BASELINE = join(__dirname, '../../prisma/migrations-sqlite/0000_baseline/migration.sql')
 
-/** Builds a fresh SQLite file with the real, committed Phase 1 baseline applied. */
+/** Builds a fresh SQLite file with the real, committed SQLite migration chain applied. */
 function freshDatabaseFile(): string {
   mkdirSync(ROOT, { recursive: true })
   const file = join(ROOT, `${randomUUID()}.db`)
   const db = new Database(file)
-  db.exec(readFileSync(BASELINE, 'utf8'))
+  applySqliteMigrationChain(db)
   db.close()
   return file
 }

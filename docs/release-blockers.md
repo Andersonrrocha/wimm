@@ -9,52 +9,6 @@ it is no longer one. Nothing here is a nice-to-have.
 
 ---
 
-## 1. The SQLite migration chain must become incremental
-
-**Owner:** Anderson
-**Raised:** 2026-10-02 (Task 1 of the ChatGPT plan-usage plan)
-**Escalated to this file:** 2026-10-08, on the final review's request
-
-### What is wrong
-
-`apps/api/prisma/migrations-sqlite/` is a single `0000_baseline/migration.sql`,
-and schema parity check 3 requires it be a **full regeneration** rather than an
-incremental migration. So every schema change rewrites the baseline.
-
-But `apps/api/src/prisma/local/migration-runner.ts` hard-fails at boot when an
-already-applied migration's checksum no longer matches its file. Rewriting the
-baseline changes that checksum for every profile database that already applied
-the old one.
-
-### Why it is a blocker and not a known issue
-
-Today it costs developers a recreated profile after each schema change. That is
-accepted: **no `v*` release has ever been cut** (confirmed with the owner on
-2026-10-04), so no user has data on disk under an older baseline.
-
-The moment one ships, the same mechanism fails on the user's machine, at boot,
-after an auto-update — not in CI, and not anywhere we would see it. The
-2026-07-28 embedded-local-runtime design states it plainly: a regenerated
-baseline "works only until the first schema change ships, and then it either
-wipes or breaks the database of everyone who already uses the app."
-
-Two schema changes have already taken this path: `5581938` (CsvSourceMapping)
-and the ChatGPT plan-usage chain (`ChatGptConnection`, then
-`User.aiByokSource`).
-
-### Shape of the fix
-
-1. Freeze `0000_baseline` — it never changes again.
-2. Author `0001_` onward for both dialects on every subsequent schema change,
-   Postgres and SQLite alike.
-3. Change parity check 3 to compare the **sum of the chain** against a
-   regeneration, instead of comparing the baseline file alone. Check 3 is
-   currently what forces the regeneration, so it has to move with the rest.
-
-Its own piece of work, outside any plan that preceded it.
-
----
-
 ## 2. `assert:constraints` has not run since the schema gained a constraint
 
 **Owner:** Anderson
@@ -102,3 +56,16 @@ platform, and that the `subscription_sharing_*` error codes arrive in the shape
 
 **Instrument the first live run** rather than treating a silent no-suggestion
 as a bug to debug from scratch.
+
+---
+
+## Closed
+
+Numbers of open items stay as they were, because other documents cite them.
+
+1. **The SQLite migration chain must become incremental** — done 2026-12-16.
+   `0000_baseline` is frozen; each schema change is its own `NNNN_` migration,
+   authored by `gen:sqlite-migration`; `assert:parity` compares the whole
+   chain against `schema.sqlite.prisma` and refuses any change to a committed
+   migration (`migration-checksums.json`). Workflow:
+   `apps/api/prisma/migrations-sqlite/README.md`.

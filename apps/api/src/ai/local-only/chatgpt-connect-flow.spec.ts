@@ -43,12 +43,9 @@ import {
 import { ChatGptConnectionStore } from './chatgpt-connection.store'
 import { DYNAMIC_CLIENT_ID, type OidcConfig } from './chatgpt-oidc'
 import type { ChatGptExchange } from './chatgpt-token-exchange'
+import { applySqliteMigrationChain } from '../../prisma/local/sqlite-migration-chain'
 
 const ROOT = '/tmp/wimm-chatgpt-connect-flow-spec'
-const BASELINE = join(
-  __dirname,
-  '../../../prisma/migrations-sqlite/0000_baseline/migration.sql',
-)
 
 /**
  * Sentinels that cannot occur by accident: upper-case, hyphenated and long.
@@ -80,7 +77,7 @@ function freshDatabaseFile(): string {
   mkdirSync(ROOT, { recursive: true })
   const file = join(ROOT, `${randomUUID()}.db`)
   const db = new Database(file)
-  db.exec(readFileSync(BASELINE, 'utf8'))
+  applySqliteMigrationChain(db)
   db.close()
   return file
 }

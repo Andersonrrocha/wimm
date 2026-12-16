@@ -52,6 +52,7 @@ import { AppLocalModule } from '../app.local.module'
 import { LocalPrismaService } from '../prisma/local/local-prisma.service'
 import { generateAiKeyEncryptionSecret } from '../prisma/local/profile-secret'
 import { generateSessionToken, SESSION_TOKEN_HEADER } from './session-token'
+import { applySqliteMigrationChain } from '../prisma/local/sqlite-migration-chain'
 
 interface DiscoveredRoute {
   method: string
@@ -66,9 +67,8 @@ interface ExpressRouteLayer {
 }
 
 const ROOT = '/tmp/wimm-local-route-posture-spec'
-const BASELINE = join(__dirname, '../../prisma/migrations-sqlite/0000_baseline/migration.sql')
 
-/** Builds a fresh SQLite file with the real, committed Phase 1 baseline
+/** Builds a fresh SQLite file with the real, committed SQLite migration chain
  * applied. Duplicated from `app.local.module.spec.ts`'s identical helper
  * rather than extracted to a shared module: this task's scope keeps
  * changes confined to `profile/`, and the two specs live in different
@@ -78,7 +78,7 @@ function freshDatabaseFile(): string {
   mkdirSync(ROOT, { recursive: true })
   const file = join(ROOT, `${randomUUID()}.db`)
   const db = new Database(file)
-  db.exec(readFileSync(BASELINE, 'utf8'))
+  applySqliteMigrationChain(db)
   db.close()
   return file
 }

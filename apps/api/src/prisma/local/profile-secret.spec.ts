@@ -11,19 +11,17 @@ import {
   profileSecretFilePath,
   resolveProfileAiKeyEncryptionSecret,
 } from './profile-secret'
+import { applySqliteMigrationChain } from './sqlite-migration-chain'
 
 const ROOT = '/tmp/wimm-profile-secret-spec'
 
-/** The real, committed baseline migration -- exercised deliberately, not replaced by a fixture. */
-const BASELINE = join(__dirname, '../../../prisma/migrations-sqlite/0000_baseline/migration.sql')
-
-/** Builds a fresh SQLite file with the real, committed baseline schema applied. */
+/** Builds a fresh SQLite file with the real, committed migration chain applied. */
 function freshDatabaseFile(subdir: string): string {
   const dir = join(ROOT, subdir)
   mkdirSync(dir, { recursive: true })
   const file = join(dir, `${randomUUID()}.db`)
   const db = openLocalDatabase(file)
-  db.exec(readFileSync(BASELINE, 'utf8'))
+  applySqliteMigrationChain(db)
   db.close()
   return file
 }

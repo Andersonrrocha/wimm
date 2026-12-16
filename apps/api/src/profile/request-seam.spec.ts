@@ -1,7 +1,7 @@
 import { Controller, Get, INestApplication } from '@nestjs/common'
 import { Test, TestingModule } from '@nestjs/testing'
 import { randomUUID } from 'crypto'
-import { mkdirSync, readFileSync, rmSync } from 'fs'
+import { mkdirSync, rmSync } from 'fs'
 import type { AddressInfo } from 'node:net'
 import { join } from 'path'
 // `@types/better-sqlite3` uses `export =`, same reasoning as
@@ -12,6 +12,7 @@ import { CurrentUser } from '../common/decorators/current-user.decorator'
 import type { JwtPayload } from '../auth/strategies/jwt.strategy'
 import { LocalPrismaService } from '../prisma/local/local-prisma.service'
 import { ProfileModule } from './profile.module'
+import { applySqliteMigrationChain } from '../prisma/local/sqlite-migration-chain'
 
 /**
  * Behavioral proof that `ActiveProfileMiddleware` is actually wired into the
@@ -32,14 +33,13 @@ import { ProfileModule } from './profile.module'
  */
 
 const ROOT = '/tmp/wimm-profile-request-seam-spec'
-const BASELINE = join(__dirname, '../../prisma/migrations-sqlite/0000_baseline/migration.sql')
 
-/** Builds a fresh SQLite file with the real, committed Phase 1 baseline applied. */
+/** Builds a fresh SQLite file with the real, committed SQLite migration chain applied. */
 function freshDatabaseFile(): string {
   mkdirSync(ROOT, { recursive: true })
   const file = join(ROOT, `${randomUUID()}.db`)
   const db = new Database(file)
-  db.exec(readFileSync(BASELINE, 'utf8'))
+  applySqliteMigrationChain(db)
   db.close()
   return file
 }

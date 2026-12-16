@@ -25,8 +25,8 @@
  *    built for) by **absolute path** -- the adapter's own `package.json`
  *    `exports` map blocks a bare `require('better-sqlite3')` from ever
  *    resolving to this copy -- and round-trips a value the same way.
- * 4. Builds a throwaway SQLite database from the real baseline migration
- *    (`apps/api/prisma/migrations-sqlite/0000_baseline/migration.sql`),
+ * 4. Builds a throwaway SQLite database from the real migration chain
+ *    (`apps/api/prisma/migrations-sqlite/`, applied in order),
  *    then drives it through `LocalPrismaService` (see "LocalPrismaService,
  *    not a hand-rolled adapter" below): `onModuleInit()`, `user.create()`,
  *    `user.count()`, `onModuleDestroy()`.
@@ -135,7 +135,7 @@
  * on a broken runtime is worse than no diagnostic at all. See the Task 2
  * report for a captured run with this set.
  */
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import type { Database as BetterSqlite3Database } from 'better-sqlite3'
@@ -221,7 +221,9 @@ const V12_BETTER_SQLITE3_DIR = join(
   'node_modules/@prisma/adapter-better-sqlite3/node_modules/better-sqlite3',
 )
 
-const MIGRATION_SQL_PATH = join(REPO_ROOT, 'apps/api/prisma/migrations-sqlite/0000_baseline/migration.sql')
+const MIGRATIONS_DIR = join(REPO_ROOT, 'apps/api/prisma/migrations-sqlite')
+
+const MIGRATION_CHAIN_PATH = join(REPO_ROOT, 'apps/api/src/prisma/local/sqlite-migration-chain.ts')
 
 const LOCAL_PRISMA_SERVICE_PATH = join(REPO_ROOT, 'apps/api/src/prisma/local/local-prisma.service.ts')
 
@@ -312,8 +314,8 @@ async function step4RealPrismaQuery(): Promise<void> {
   let service: LocalPrismaServiceType | undefined
 
   try {
-    if (!existsSync(MIGRATION_SQL_PATH)) {
-      throw new Error(`baseline migration not found at ${MIGRATION_SQL_PATH}`)
+    if (!existsSync(MIGRATIONS_DIR)) {
+      throw new Error(`SQLite migrations not found at ${MIGRATIONS_DIR}`)
     }
     if (!existsSync(LOCAL_PRISMA_SERVICE_PATH)) {
       throw new Error(`LocalPrismaService not found at ${LOCAL_PRISMA_SERVICE_PATH}`)
@@ -321,14 +323,17 @@ async function step4RealPrismaQuery(): Promise<void> {
 
     tempDir = mkdtempSync(join(tmpdir(), 'wimm-verify-native-runtime-'))
     const dbFile = join(tempDir, 'verify.db')
-    const migrationSql = readFileSync(MIGRATION_SQL_PATH, 'utf8')
 
     // Built with the root v13 copy step 2 already proved safe -- this is
     // just fixture setup, not part of what step 4 is proving.
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const Database = require('better-sqlite3')
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { applySqliteMigrationChain } = require(MIGRATION_CHAIN_PATH) as {
+      applySqliteMigrationChain: (db: { exec(sql: string): unknown }, migrationsDir: string) => string[]
+    }
     const buildDb = new Database(dbFile)
-    buildDb.exec(migrationSql)
+    applySqliteMigrationChain(buildDb, MIGRATIONS_DIR)
     buildDb.close()
 
     // Dynamic, absolute-path require of the real production class -- see

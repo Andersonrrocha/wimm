@@ -122,11 +122,10 @@
  *   `_prisma_migrations.started_at` / `finished_at` for every migration
  *   applied in this call.
  */
-import { createHash, randomUUID } from 'crypto'
-import { readFileSync, readdirSync } from 'fs'
-import { join } from 'path'
+import { randomUUID } from 'crypto'
 import { openLocalDatabase } from './open-local-database'
 import { snapshotDatabase } from './snapshot'
+import { discoverMigrations, type DiscoveredMigration } from './sqlite-migration-chain'
 
 /**
  * Stable discriminant on `DatabaseMigratedByNewerBuildError.code`.
@@ -188,12 +187,6 @@ export interface MigrationResult {
   snapshot: string | null
 }
 
-interface DiscoveredMigration {
-  name: string
-  sql: string
-  checksum: string
-}
-
 /**
  * DDL for the migration bookkeeping table, matching the columns Prisma itself
  * creates (`id`, `checksum`, `finished_at`, `migration_name`, `logs`,
@@ -212,34 +205,6 @@ CREATE TABLE IF NOT EXISTS "_prisma_migrations" (
     "started_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "applied_steps_count" INTEGER NOT NULL DEFAULT 0
 )`
-
-/**
- * Discovers migrations by directory name under `migrationsDir`, sorted
- * lexicographically -- the timestamp (or, for the baseline, zero) prefix
- * makes that chronological order. Each migration directory must contain a
- * `migration.sql` file; its sha256 checksum is computed here once and reused
- * both for drift detection and for the row recorded on successful apply.
- */
-function discoverMigrations(migrationsDir: string): DiscoveredMigration[] {
-  const names = readdirSync(migrationsDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort()
-
-  return names.map((name) => {
-    const sqlPath = join(migrationsDir, name, 'migration.sql')
-    let sql: string
-    try {
-      sql = readFileSync(sqlPath, 'utf8')
-    } catch (err) {
-      throw new Error(
-        `Migration "${name}" is missing its migration.sql file at ${sqlPath}: ${(err as Error).message}`,
-      )
-    }
-    const checksum = createHash('sha256').update(sql).digest('hex')
-    return { name, sql, checksum }
-  })
-}
 
 interface ForeignKeyViolation {
   table: string

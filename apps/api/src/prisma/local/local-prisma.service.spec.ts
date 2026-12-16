@@ -1,13 +1,13 @@
 import { randomUUID } from 'crypto'
-import { mkdirSync, readFileSync, rmSync } from 'fs'
+import { mkdirSync, rmSync } from 'fs'
 import { join } from 'path'
 // `@types/better-sqlite3` uses `export =`, same reasoning as open-local-database.ts:
 // import-equals is required for the runtime value (not just the type) to resolve.
 import Database = require('better-sqlite3')
 import { LocalPrismaService } from './local-prisma.service'
+import { applySqliteMigrationChain } from './sqlite-migration-chain'
 
 const ROOT = '/tmp/wimm-local-prisma-service-spec'
-const BASELINE = join(__dirname, '../../../prisma/migrations-sqlite/0000_baseline/migration.sql')
 
 /**
  * `better-sqlite3` already defaults `foreign_keys` to `1` -- both the root
@@ -25,12 +25,12 @@ describe('LocalPrismaService', () => {
     rmSync(ROOT, { recursive: true, force: true })
   })
 
-  /** Builds a fresh SQLite file with the real, committed Phase 1 baseline applied. */
+  /** Builds a fresh SQLite file with the real, committed SQLite migration chain applied. */
   function freshDatabaseFile(): string {
     mkdirSync(ROOT, { recursive: true })
     const file = join(ROOT, `${randomUUID()}.db`)
     const db = new Database(file)
-    db.exec(readFileSync(BASELINE, 'utf8'))
+    applySqliteMigrationChain(db)
     db.close()
     return file
   }
