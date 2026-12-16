@@ -23,7 +23,21 @@ function centsToString(cents: number | null | undefined): string {
 }
 
 /**
- * Expense filter for chart aggregation.
+ * Income filter for reports. Transfer legs are money moving between the
+ * user's own sources, not income -- they are left out, like in the expense
+ * filter below.
+ */
+function incomeWhereForDateRange(
+  userId: string,
+  range: { gte: Date; lte: Date },
+): Prisma.TransactionWhereInput {
+  return { userId, kind: TransactionKind.INCOME, transferId: null, occurredAt: range }
+}
+
+/**
+ * Expense filter for chart aggregation. Transfer legs (a card bill paid from
+ * a checking account, a PIX between own accounts) are left out: the card's
+ * own purchases already carry that money, with their categories.
  *
  * - `BILLING_CYCLE` (default): credit card rows (with `expectedDueDate`) bucket
  *   into the month their payment is due — the "see where money actually leaves"
@@ -40,12 +54,14 @@ function expenseWhereForDateRange(
     return {
       userId,
       kind: TransactionKind.EXPENSE,
+      transferId: null,
       occurredAt: range,
     }
   }
   return {
     userId,
     kind: TransactionKind.EXPENSE,
+    transferId: null,
     OR: [
       {
         expectedDueDate: null,
@@ -92,7 +108,7 @@ export class ReportsService {
 
     const [incomeAgg, expenseAgg] = await Promise.all([
       this.prisma.transaction.aggregate({
-        where: { userId, kind: TransactionKind.INCOME, occurredAt: range },
+        where: incomeWhereForDateRange(userId, range),
         _sum: { amountCents: true },
       }),
       this.prisma.transaction.aggregate({
@@ -118,7 +134,7 @@ export class ReportsService {
 
     const incomeGroups = await this.prisma.transaction.groupBy({
       by: ['categoryId'],
-      where: { userId, kind: TransactionKind.INCOME, occurredAt: range },
+      where: incomeWhereForDateRange(userId, range),
       _sum: { amountCents: true },
     })
 
@@ -264,7 +280,7 @@ export class ReportsService {
 
       const [incomeAgg, expenseAgg] = await Promise.all([
         this.prisma.transaction.aggregate({
-          where: { userId, kind: TransactionKind.INCOME, occurredAt: range },
+          where: incomeWhereForDateRange(userId, range),
           _sum: { amountCents: true },
         }),
         this.prisma.transaction.aggregate({

@@ -75,6 +75,24 @@ credit card), Sicredi (credit card), Banrisul (credit card).
    sources (two linked legs, excluded from expense reports). In the import preview,
    propose linking a checking-account debit to a card bill by amount, date near the
    due date and description; the user confirms. Also covers PIX between own accounts.
+   *Done 2026-12-16:* `Transfer` model (one or two legs, keep their kind; reports
+   skip legs), `GET /transfers/suggestions` (matching legs; card bill by exact
+   imported total or by description near the due date), `POST /transfers` with an
+   optional card-bill adjustment row for a positive residual, `DELETE` unlinks,
+   "not a transfer" is remembered. Suggestions are reviewed on the Transactions
+   page after import rather than inside the import preview, so they work whichever
+   statement (card or checking) is imported first. Manual transfer entry from
+   Quick add is not built yet.
+
+   **Known issue found while testing (not fixed):** `calculateCreditCardBillingCycleContext`
+   (`packages/shared/src/credit-card-billing-cycle.ts`) always puts the due date in
+   the month *after* the closing month. For cards whose due day is later than the
+   closing day (closing 5, due 15 -- every card the owner uses), the real due date is
+   in the same month, so manually entered / CSV / OFX card rows land one bill late in
+   reports and in bill matching. Statement PDF imports are unaffected (due date comes
+   from the file). Fix = due on the first `dueDay` after the closing date, plus a
+   recompute of stored `expectedDueDate` for non-statement card rows; its spec
+   currently asserts the old behaviour.
 4. **Meu Pluggy as an import source.** Per-profile credentials stored like the BYOK
    key; each sync lands as a previewed `ImportBatch` with fingerprint deduplication.
    Expiry of the yearly authorization surfaced to the user, not swallowed.

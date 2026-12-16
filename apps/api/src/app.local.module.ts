@@ -63,6 +63,7 @@ import { RecurrencesModule } from './recurrences/recurrences.module'
 import { ReportsModule } from './reports/reports.module'
 import { SourcesModule } from './sources/sources.module'
 import { TransactionsModule } from './transactions/transactions.module'
+import { TransfersModule } from './transfers/transfers.module'
 import { UsersModule } from './users/users.module'
 
 /**
@@ -173,6 +174,7 @@ export class AppLocalModule {
         CategoriesModule,
         CategorizationRulesModule,
         TransactionsModule,
+        TransfersModule,
         ImportsModule,
         RecurrencesModule,
         ReportsModule,

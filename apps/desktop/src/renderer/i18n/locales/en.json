@@ -252,6 +252,31 @@
     "showProjectedInstallments": "Show projected installments",
     "showProjectedInstallmentsHint": "Credit card import: future installment legs marked as projected. Recurrence-generated transactions are always shown."
   },
+  "transfers": {
+    "bannerTitle": "Possible transfers between your accounts: {{count}}",
+    "bannerBody": "Confirm them so a card bill payment (or a transfer between your own accounts) is not counted as an expense. Card purchases keep their categories.",
+    "review": "Review",
+    "reviewTitle": "Transfers between your accounts",
+    "reviewIntro": "WIMM found movements that look like money going from one of your accounts to another. Once confirmed they leave the income and expense reports; nothing is deleted.",
+    "noneLeft": "No suggestions left.",
+    "reason": {
+      "MATCHING_LEGS": "Same amount on both accounts",
+      "CARD_BILL_TOTAL": "Card bill payment · exact amount",
+      "CARD_BILL_DESCRIPTION": "Card bill payment"
+    },
+    "billDue": "Bill due on {{date}}",
+    "billImported": "Imported purchases: {{amount}}",
+    "adjustmentOption": "Record the {{amount}} difference as an adjustment on this bill (fees, foreign purchases or rows the statement did not itemise)",
+    "adjustmentDescription": "Card bill adjustment",
+    "paymentBelowPurchases": "The payment is {{amount}} less than the imported purchases: a partial payment or purchases from another bill.",
+    "confirm": "Confirm transfer",
+    "notATransfer": "Not a transfer",
+    "actionFailed": "Could not save. Please try again.",
+    "badge": "Transfer",
+    "legHint": "Money moving between your own accounts: left out of income and expense.",
+    "unlink": "Unlink",
+    "unlinkConfirm": "Unlink this transfer? Its movements count as income and expense again."
+  },
   "imports": {
     "title": "Import",
     "subtitle": "Preview CSV, OFX, or Banrisul/Cresol PDF, then commit into your register.",

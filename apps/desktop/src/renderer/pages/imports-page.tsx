@@ -14,6 +14,7 @@ import {
 } from '@wimm/shared'
 import type { AxiosError } from 'axios'
 import { apiClient } from '../lib/api-client'
+import { TRANSFER_SUGGESTIONS_QUERY_KEY } from '../components/transfer-suggestions-modal'
 import { buildCategoryOptionGroups } from '../lib/category-label'
 import { PageHeader } from '../components/ui/page-header'
 import { Select } from '../components/ui/select'
@@ -190,6 +191,7 @@ export function ImportsPage(): JSX.Element {
       setLastCommit(data)
       await qc.invalidateQueries({ queryKey: ['transactions'] })
       await qc.invalidateQueries({ queryKey: ['reports'] })
+      await qc.invalidateQueries({ queryKey: TRANSFER_SUGGESTIONS_QUERY_KEY })
       setPreview(null)
       setFile(null)
       setIncludeByFingerprint({})

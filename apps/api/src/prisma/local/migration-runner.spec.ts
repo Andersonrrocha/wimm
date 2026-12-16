@@ -8,6 +8,7 @@ import {
   DATABASE_MIGRATED_BY_NEWER_BUILD_CODE,
   DatabaseMigratedByNewerBuildError,
 } from './migration-runner'
+import { discoverMigrations } from './sqlite-migration-chain'
 
 const ROOT = '/tmp/wimm-migration-runner-spec'
 const DB_FILE = join(ROOT, 'wimm.db')
@@ -60,7 +61,7 @@ describe('applyPendingMigrations', () => {
     rmSync(ROOT, { recursive: true, force: true })
   })
 
-  it('applies the real committed baseline to a fresh database and records it with the correct checksum', () => {
+  it('applies the real committed chain to a fresh database and records each migration with the correct checksum', () => {
     const result = applyPendingMigrations({
       file: DB_FILE,
       migrationsDir: REAL_MIGRATIONS_DIR,
@@ -69,17 +70,23 @@ describe('applyPendingMigrations', () => {
       now: new Date('2026-01-01T00:00:00.000Z'),
     })
 
-    expect(result.applied).toEqual(['0000_baseline'])
+    const committed = discoverMigrations(REAL_MIGRATIONS_DIR)
+    expect(committed[0]?.name).toBe('0000_baseline')
+    expect(result.applied).toEqual(committed.map((m) => m.name))
     expect(result.alreadyApplied).toEqual([])
     expect(result.snapshot).not.toBeNull()
 
-    // The baseline actually ran: its tables exist.
+    // The chain actually ran: its tables exist.
     expect(tableNames(DB_FILE)).toEqual(expect.arrayContaining(['User', 'Transaction', '_prisma_migrations']))
 
-    // The checksum recorded is of the real, on-disk migration file -- not a placeholder.
-    const realSql = readFileSync(join(REAL_MIGRATIONS_DIR, '0000_baseline', 'migration.sql'), 'utf8')
+    // The checksums recorded are of the real, on-disk migration files -- not placeholders.
     const rows = appliedMigrationRows(DB_FILE)
-    expect(rows).toEqual([{ migration_name: '0000_baseline', checksum: sha256(realSql) }])
+    expect(rows).toEqual(
+      committed.map((m) => ({
+        migration_name: m.name,
+        checksum: sha256(readFileSync(join(REAL_MIGRATIONS_DIR, m.name, 'migration.sql'), 'utf8')),
+      })),
+    )
   })
 
   it('creates a _prisma_migrations table matching the columns Prisma itself creates', () => {
@@ -130,7 +137,7 @@ describe('applyPendingMigrations', () => {
     })
 
     expect(second.applied).toEqual([])
-    expect(second.alreadyApplied).toEqual(['0000_baseline'])
+    expect(second.alreadyApplied).toEqual(discoverMigrations(REAL_MIGRATIONS_DIR).map((m) => m.name))
     expect(second.snapshot).toBeNull()
 
     // No new snapshot was taken: still exactly the one from the first run.

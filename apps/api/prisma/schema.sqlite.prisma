@@ -51,6 +51,7 @@ model User {
   recurrences          Recurrence[]
   categorizationRules  CategorizationRule[]
   installmentPlans     InstallmentPlan[]
+  transfers            Transfer[]
   chatGptConnection    ChatGptConnection?
 }
 
@@ -71,6 +72,8 @@ model Source {
   recurrences        Recurrence[]
   installmentPlans   InstallmentPlan[]
   csvMapping         CsvSourceMapping?
+  transfersOut       Transfer[]      @relation("TransferFrom")
+  transfersIn        Transfer[]      @relation("TransferTo")
 
   @@unique([userId, name])
   @@index([userId])
@@ -252,6 +255,11 @@ model Transaction {
   isConfirmedFromImport Boolean     @default(false)
   recurrenceId   String?
   recurrence     Recurrence?       @relation(fields: [recurrenceId], references: [id], onDelete: SetNull)
+  /** Set when this row is a leg of a transfer between the user's own sources; reports leave it out of income and expense. */
+  transferId     String?
+  transfer       Transfer?         @relation(fields: [transferId], references: [id], onDelete: SetNull)
+  /** The user said this row is not a transfer, so transfer suggestions skip it. */
+  transferDismissed Boolean        @default(false)
   kind           String
   amountCents    Int
   description    String
@@ -275,6 +283,33 @@ model Transaction {
   @@index([userId, fingerprint])
   @@index([installmentPlanId])
   @@index([recurrenceId, occurredAt])
+  @@index([transferId])
+}
+
+/// Money moved between two of the user's own sources: a card bill paid from
+/// a checking account, a PIX between own accounts, an investment sweep.
+///
+/// Its legs are ordinary transactions that keep their kind -- the EXPENSE leg
+/// leaves `fromSource`, the INCOME leg arrives in `toSource` -- and every
+/// report leaves them out of income and expense. That is what stops a card
+/// bill payment from counting again on top of the card's own purchases, which
+/// keep their categories.
+///
+/// One leg is enough when the other side is not imported (most card
+/// statements carry no payment line); the missing side is still named by its
+/// source. Deleting a transfer unlinks its legs, it never deletes them.
+model Transfer {
+  id           String        @id @default(uuid())
+  userId       String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fromSourceId String?
+  fromSource   Source?       @relation("TransferFrom", fields: [fromSourceId], references: [id], onDelete: SetNull)
+  toSourceId   String?
+  toSource     Source?       @relation("TransferTo", fields: [toSourceId], references: [id], onDelete: SetNull)
+  createdAt    DateTime      @default(now())
+  legs         Transaction[]
+
+  @@index([userId])
 }
 
 model RefreshToken {

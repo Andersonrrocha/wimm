@@ -252,6 +252,31 @@
     "showProjectedInstallments": "Mostrar parcelas previstas",
     "showProjectedInstallmentsHint": "Importação de cartão: parcelas futuras marcadas como previstas. Lançamentos gerados por recorrência manual continuam visíveis."
   },
+  "transfers": {
+    "bannerTitle": "Possíveis transferências entre suas contas: {{count}}",
+    "bannerBody": "Confirme para não contar o pagamento da fatura (ou um Pix entre suas contas) como despesa. As compras do cartão continuam com suas categorias.",
+    "review": "Revisar",
+    "reviewTitle": "Transferências entre suas contas",
+    "reviewIntro": "O WIMM encontrou movimentações que parecem dinheiro passando de uma conta sua para outra. Ao confirmar, elas saem dos relatórios de receitas e despesas; nada é apagado.",
+    "noneLeft": "Nenhuma sugestão pendente.",
+    "reason": {
+      "MATCHING_LEGS": "Mesmo valor nas duas contas",
+      "CARD_BILL_TOTAL": "Pagamento de fatura · valor exato",
+      "CARD_BILL_DESCRIPTION": "Pagamento de fatura"
+    },
+    "billDue": "Fatura com vencimento em {{date}}",
+    "billImported": "Compras importadas: {{amount}}",
+    "adjustmentOption": "Registrar a diferença de {{amount}} como ajuste nesta fatura (encargos, compras no exterior ou lançamentos que o extrato não detalhou)",
+    "adjustmentDescription": "Ajuste de fatura",
+    "paymentBelowPurchases": "O pagamento é {{amount}} menor que as compras importadas: pagamento parcial ou compras de outra fatura.",
+    "confirm": "Confirmar transferência",
+    "notATransfer": "Não é transferência",
+    "actionFailed": "Não foi possível salvar. Tente novamente.",
+    "badge": "Transferência",
+    "legHint": "Movimentação entre suas contas: fica fora de receitas e despesas.",
+    "unlink": "Desvincular",
+    "unlinkConfirm": "Desvincular esta transferência? As movimentações voltam a contar como receita e despesa."
+  },
   "imports": {
     "title": "Importar",
     "subtitle": "Pré-visualize CSV, OFX ou PDF (Banrisul ou Cresol) e depois confirme no registro.",

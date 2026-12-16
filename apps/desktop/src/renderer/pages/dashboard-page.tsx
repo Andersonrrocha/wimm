@@ -932,9 +932,11 @@ function TxRow({ tx }: { tx: Transaction }): JSX.Element {
         </div>
         <div style={styles.txMeta}>
           {formatShortDate(tx.occurredAt, dfLocale)} ·{" "}
-          {tx.kind === "INCOME"
-            ? t("transactions.kindIncome")
-            : t("transactions.kindExpense")}
+          {tx.transferId
+            ? t("transfers.badge")
+            : tx.kind === "INCOME"
+              ? t("transactions.kindIncome")
+              : t("transactions.kindExpense")}
         </div>
       </div>
       <span

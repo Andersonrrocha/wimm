@@ -18,6 +18,26 @@ import {
 } from './transaction-billing.util'
 import { toTransactionDto } from './transaction.mapper'
 
+/**
+ * A transfer leg keeps the kind, amount and source the transfer was built
+ * from: changing any of them would leave the transfer describing money that
+ * did not move. Description, category and date stay editable.
+ */
+function assertTransferLegEditable(
+  existing: { kind: string; amountCents: number; sourceId: string | null },
+  dto: UpdateTransactionDto,
+): void {
+  const changesKind = dto.kind !== undefined && dto.kind !== existing.kind
+  const changesAmount =
+    dto.amount !== undefined && toCents(dto.amount) !== existing.amountCents
+  const changesSource = dto.sourceId !== undefined && dto.sourceId !== existing.sourceId
+  if (changesKind || changesAmount || changesSource) {
+    throw new BadRequestException(
+      'This transaction is part of a transfer; unlink it before changing its kind, amount or source',
+    )
+  }
+}
+
 @Injectable()
 export class TransactionsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -107,6 +127,7 @@ export class TransactionsService {
 
   async updateForUser(userId: string, id: string, dto: UpdateTransactionDto) {
     const existing = await this.findRowForUser(userId, id)
+    if (existing.transferId) assertTransferLegEditable(existing, dto)
     if (dto.sourceId != null) {
       await this.assertSourceOwned(userId, dto.sourceId)
     }
@@ -157,8 +178,14 @@ export class TransactionsService {
   }
 
   async deleteForUser(userId: string, id: string) {
-    await this.findRowForUser(userId, id)
+    const existing = await this.findRowForUser(userId, id)
     await this.prisma.transaction.delete({ where: { id } })
+    // A transfer with no legs left names nothing; drop it with its last leg.
+    if (existing.transferId) {
+      await this.prisma.transfer.deleteMany({
+        where: { id: existing.transferId, userId, legs: { none: {} } },
+      })
+    }
   }
 
   async bulkCategorizeForUser(userId: string, dto: BulkCategorizeDto) {

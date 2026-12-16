@@ -168,8 +168,91 @@ export interface Transaction {
   isProjected?: boolean
   /** True when the row comes from a statement import (including reconciled projections). */
   isConfirmedFromImport?: boolean
+  /**
+   * Set when this row is a leg of a transfer between the user's own sources
+   * (card bill payment, PIX between own accounts). Reports leave such rows out
+   * of income and expense.
+   */
+  transferId?: string | null
   createdAt: string
   updatedAt: string
+}
+
+// Transfers between the user's own sources
+export interface Transfer {
+  id: string
+  /** Source the money left; null only if that source was deleted. */
+  fromSourceId: string | null
+  /** Source the money arrived in; null only if that source was deleted. */
+  toSourceId: string | null
+  /** One or two legs: the EXPENSE leg out of `fromSourceId`, the INCOME leg into `toSourceId`. */
+  legs: Transaction[]
+  createdAt: string
+}
+
+/**
+ * Links existing transactions as a transfer. At least one leg is required;
+ * a missing leg is named by its source instead (most card statements carry no
+ * payment line, so a card bill payment is usually one EXPENSE leg plus the
+ * card as `toSourceId`).
+ */
+export interface CreateTransferRequest {
+  /** EXPENSE leg: the money leaving `fromSourceId`. */
+  fromTransactionId?: string
+  /** INCOME leg: the money arriving in `toSourceId`. */
+  toTransactionId?: string
+  /** Required when `fromTransactionId` is absent. */
+  fromSourceId?: string
+  /** Required when `toTransactionId` is absent. */
+  toSourceId?: string
+  /**
+   * Card bill payments only: also record what the payment covers beyond the
+   * purchases imported for the bill due on `dueDate` (fees, interest, foreign
+   * purchases or rows the statement did not itemise) as one visible
+   * adjustment line on that bill. Refused when the payment is not larger than
+   * the imported purchases.
+   */
+  cardBillAdjustment?: {
+    dueDate: string
+    /** Stored as the adjustment row's description (client-localised). */
+    description: string
+  }
+}
+
+export type TransferSuggestionReason =
+  /** An EXPENSE and an INCOME of the same amount on two own sources, days apart. */
+  | 'MATCHING_LEGS'
+  /** A debit whose amount equals a card bill's imported total, near its due date. */
+  | 'CARD_BILL_TOTAL'
+  /** A debit that reads like a card bill payment, near a card bill's due date. */
+  | 'CARD_BILL_DESCRIPTION'
+
+export interface TransferSuggestionCardBill {
+  sourceId: string
+  /** ISO date of the bill's payment due date. */
+  dueDate: string
+  /** Imported purchases minus refunds on that bill, excluding transfer legs. */
+  purchasesTotal: string
+  /** Payment minus `purchasesTotal`; positive means the payment covers more than was imported. */
+  difference: string
+}
+
+export interface TransferSuggestion {
+  reason: TransferSuggestionReason
+  fromTransaction: Transaction | null
+  toTransaction: Transaction | null
+  fromSourceId: string
+  toSourceId: string
+  cardBill?: TransferSuggestionCardBill
+}
+
+export interface TransferSuggestionsResponse {
+  items: TransferSuggestion[]
+}
+
+/** Marks transactions as "not a transfer" so suggestions stop proposing them. */
+export interface DismissTransferSuggestionRequest {
+  transactionIds: string[]
 }
 
 export interface Recurrence {

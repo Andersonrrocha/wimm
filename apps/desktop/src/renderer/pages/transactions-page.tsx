@@ -17,6 +17,7 @@ import type {
   Source,
   Transaction,
   TransactionKind,
+  TransferSuggestionsResponse,
 } from '@wimm/shared'
 import { apiClient } from '../lib/api-client'
 import { buildCategoryOptionGroups } from '../lib/category-label'
@@ -28,6 +29,11 @@ import { Chip } from '../components/ui/chip'
 import { EmptyState } from '../components/ui/empty-state'
 import { Field } from '../components/ui/field'
 import { Panel } from '../components/ui/panel'
+import { Badge } from '../components/ui/badge'
+import {
+  TRANSFER_SUGGESTIONS_QUERY_KEY,
+  TransferSuggestionsModal,
+} from '../components/transfer-suggestions-modal'
 import type { QuickAddTab } from '../components/quick-add-modal'
 import { dateFnsLocaleForLang } from '../lib/date-fns-locale'
 import { formatDateTime, formatShortDate, toIsoDate } from '../lib/dates'
@@ -117,6 +123,29 @@ export function TransactionsPage(): JSX.Element {
     },
   })
 
+  const { data: transferSuggestions } = useQuery({
+    queryKey: TRANSFER_SUGGESTIONS_QUERY_KEY,
+    queryFn: async () => {
+      const { data } = await apiClient.get<TransferSuggestionsResponse>(
+        '/transfers/suggestions',
+      )
+      return data
+    },
+  })
+  const suggestionCount = transferSuggestions?.items.length ?? 0
+  const [reviewingTransfers, setReviewingTransfers] = useState(false)
+
+  const unlinkMut = useMutation({
+    mutationFn: async (transferId: string) => {
+      await apiClient.delete(`/transfers/${transferId}`)
+    },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['transactions'] })
+      await qc.invalidateQueries({ queryKey: ['reports'] })
+      await qc.invalidateQueries({ queryKey: TRANSFER_SUGGESTIONS_QUERY_KEY })
+    },
+  })
+
   const deleteMut = useMutation({
     mutationFn: async (id: string) => {
       await apiClient.delete(`/transactions/${id}`)
@@ -124,6 +153,7 @@ export function TransactionsPage(): JSX.Element {
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['transactions'] })
       await qc.invalidateQueries({ queryKey: ['reports'] })
+      await qc.invalidateQueries({ queryKey: TRANSFER_SUGGESTIONS_QUERY_KEY })
     },
   })
 
@@ -270,6 +300,29 @@ export function TransactionsPage(): JSX.Element {
         }
       />
 
+      {suggestionCount > 0 && (
+        <Panel>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-wm-sm font-semibold text-fg">
+                {t('transfers.bannerTitle', { count: suggestionCount })}
+              </div>
+              <div className="text-wm-sm text-fg-muted">{t('transfers.bannerBody')}</div>
+            </div>
+            <Button variant="primary" onClick={() => setReviewingTransfers(true)}>
+              {t('transfers.review')}
+            </Button>
+          </div>
+        </Panel>
+      )}
+
+      <TransferSuggestionsModal
+        open={reviewingTransfers}
+        onClose={() => setReviewingTransfers(false)}
+        suggestions={transferSuggestions?.items ?? []}
+        sources={sources}
+      />
+
       <Panel>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-wrap items-end gap-2.5">
@@ -390,6 +443,7 @@ export function TransactionsPage(): JSX.Element {
               <tbody>
                 {filtered.map((row) => {
                   const isIncome = row.kind === 'INCOME'
+                  const isTransfer = row.transferId != null
                   const displayDescription = formatTransactionDescriptionForDisplay(
                     row.description,
                     row.isProjected,
@@ -406,12 +460,21 @@ export function TransactionsPage(): JSX.Element {
                             aria-hidden
                             className={cn(
                               'h-1.5 w-1.5 flex-shrink-0 rounded-[2px]',
-                              isIncome ? 'bg-positive' : 'bg-negative',
+                              isTransfer
+                                ? 'bg-fg-muted'
+                                : isIncome
+                                  ? 'bg-positive'
+                                  : 'bg-negative',
                             )}
                           />
                           <span className="wm-td--desc" title={displayDescription}>
                             {displayDescription}
                           </span>
+                          {isTransfer && (
+                            <Badge variant="info" title={t('transfers.legHint')}>
+                              {t('transfers.badge')}
+                            </Badge>
+                          )}
                         </span>
                       </td>
                       <td onClick={(e) => e.stopPropagation()}>
@@ -438,12 +501,34 @@ export function TransactionsPage(): JSX.Element {
                       <td
                         className={cn(
                           'wm-td--num text-right font-semibold',
-                          isIncome ? 'text-positive' : 'text-fg',
+                          isTransfer
+                            ? 'text-fg-muted'
+                            : isIncome
+                              ? 'text-positive'
+                              : 'text-fg',
                         )}
                       >
                         {isIncome ? '+' : '−'} {formatMoney(row.amount)}
                       </td>
                       <td className="wm-table__actions">
+                        {row.transferId && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="mr-1.5"
+                            onClick={() => {
+                              if (
+                                row.transferId &&
+                                window.confirm(t('transfers.unlinkConfirm'))
+                              ) {
+                                unlinkMut.mutate(row.transferId)
+                              }
+                            }}
+                            disabled={unlinkMut.isPending}
+                          >
+                            {t('transfers.unlink')}
+                          </Button>
+                        )}
                         <Button
                           variant="danger"
                           size="sm"

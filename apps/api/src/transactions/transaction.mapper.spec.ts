@@ -11,6 +11,7 @@ describe('toTransactionDto', () => {
     isProjected: false,
     isConfirmedFromImport: false,
     recurrenceId: null,
+    transferId: null,
     kind: 'EXPENSE' as const,
     amountCents: 15045,
     description: 'Mercado Central',
@@ -46,6 +47,7 @@ describe('toTransactionDto', () => {
       installmentPlanId: null,
       isProjected: false,
       isConfirmedFromImport: false,
+      transferId: null,
       createdAt: '2026-03-16T10:00:00.000Z',
       updatedAt: '2026-03-16T10:00:00.000Z',
     })

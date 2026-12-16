@@ -16,6 +16,7 @@ export type TransactionRow = {
   isProjected: boolean
   isConfirmedFromImport: boolean
   recurrenceId: string | null
+  transferId: string | null
   kind: string
   amountCents: number
   description: string
@@ -52,6 +53,7 @@ export function toTransactionDto(row: TransactionRow): Transaction {
     installmentPlanId: row.installmentPlanId,
     isProjected: row.isProjected,
     isConfirmedFromImport: row.isConfirmedFromImport,
+    transferId: row.transferId,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }
