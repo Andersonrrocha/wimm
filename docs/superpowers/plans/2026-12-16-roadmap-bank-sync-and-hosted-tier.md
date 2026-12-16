@@ -84,15 +84,15 @@ credit card), Sicredi (credit card), Banrisul (credit card).
    statement (card or checking) is imported first. Manual transfer entry from
    Quick add is not built yet.
 
-   **Known issue found while testing (not fixed):** `calculateCreditCardBillingCycleContext`
-   (`packages/shared/src/credit-card-billing-cycle.ts`) always puts the due date in
-   the month *after* the closing month. For cards whose due day is later than the
-   closing day (closing 5, due 15 -- every card the owner uses), the real due date is
-   in the same month, so manually entered / CSV / OFX card rows land one bill late in
-   reports and in bill matching. Statement PDF imports are unaffected (due date comes
-   from the file). Fix = due on the first `dueDay` after the closing date, plus a
-   recompute of stored `expectedDueDate` for non-statement card rows; its spec
-   currently asserts the old behaviour.
+   **Due-date rule fixed 2026-12-16.** `calculateCreditCardBillingCycleContext`
+   used to put every due date in the month *after* the closing month, so cards whose
+   due day follows the closing day (closing 5, due 15 -- every card the owner uses)
+   landed one bill late in the payment-month view and in bill matching. Due is now
+   the first `dueDay` after the closing date. Data fix migrations
+   (`20261216150000_fix_card_due_dates`, SQLite `0002_fix_card_due_dates`) rewrite
+   only rows still holding the old rule's value (UTC midnight, month after the cycle);
+   statement imports (stored at noon, date from the file) are untouched. Still open:
+   editing a card's closing/due day does not recompute its existing rows.
 4. **Meu Pluggy as an import source.** Per-profile credentials stored like the BYOK
    key; each sync lands as a previewed `ImportBatch` with fingerprint deduplication.
    Expiry of the yearly authorization surfaced to the user, not swallowed.

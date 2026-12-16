@@ -17,12 +17,16 @@
  * day 15 as `15 <= 31` (February cycle).
  *
  * ## Due date
- * The payment due date is the `dueDay` of the calendar month **immediately after**
- * the billing cycle month (the month whose closing defines the cycle).
- * If `dueDay` exceeds the length of that month, it is **clamped** to the last
- * day of the month (e.g. due 31 in April → April 30; due 31 in February → 28/29).
+ * The payment due date is the first `dueDay` **after** the statement closes:
+ * - in the cycle month itself when `dueDay` falls after the closing day
+ *   (closes 5, due 15 → due the 15th of the closing month);
+ * - otherwise in the month after the cycle month (closes 25, due 5 → due the
+ *   5th of the next month).
  *
- * This one-month offset is an explicit product assumption; issuers may differ.
+ * Both days are **clamped** to the length of their month before comparing and
+ * when building the date (e.g. due 31 in April → April 30; due 31 in
+ * February → 28/29). A due day that clamps onto the closing day itself is not
+ * "after" it, so the due date moves to the next month.
  */
 
 export interface CreditCardBillingCycleContext {
@@ -99,9 +103,12 @@ export function calculateCreditCardBillingCycleContext(
     billingCycleMonth = next.month
   }
 
-  const due = addCalendarMonths(billingCycleYear, billingCycleMonth, 1)
-  const dim = utcDaysInMonth(due.year, due.month)
-  const dueCalendarDay = Math.min(dueDay, dim)
+  const cycleDays = utcDaysInMonth(billingCycleYear, billingCycleMonth)
+  const dueInCycleMonth = Math.min(dueDay, cycleDays) > Math.min(closingDay, cycleDays)
+  const due = dueInCycleMonth
+    ? { year: billingCycleYear, month: billingCycleMonth }
+    : addCalendarMonths(billingCycleYear, billingCycleMonth, 1)
+  const dueCalendarDay = Math.min(dueDay, utcDaysInMonth(due.year, due.month))
   const expectedDueDate = new Date(
     Date.UTC(due.year, due.month - 1, dueCalendarDay),
   )
