@@ -4,13 +4,30 @@ Electron + React + TanStack Query client for the WIMM personal-finance API.
 
 ## Development
 
+Prerequisites: Node 20 (what CI uses) and pnpm 9. The SQLite driver is compiled
+on first use, so a C++ toolchain is needed: on Windows, Python 3 and the Visual
+Studio Build Tools ("Desktop development with C++"); on macOS, the Xcode Command
+Line Tools.
+
 ```bash
 pnpm install
+pnpm --filter @wimm/shared build
+pnpm --filter @wimm/api build       # the desktop runs the compiled local API from apps/api/dist
 pnpm --filter @wimm/desktop dev
 ```
 
-Reads `EXPO_PUBLIC_API_URL` (or fallback in `lib/api-client.ts`) for the API
-endpoint. Ship the API in parallel:
+`@wimm/api build` needs a `DATABASE_URL` to exist, not a running database:
+copy `apps/api/.env.example` to `apps/api/.env` if there is none.
+
+The first `dev` compiles the SQLite driver for Electron (`predev` runs
+`scripts/select-native-abi.ts electron`). That takes a while once and is
+cached in `.cache/native-abi/` after that.
+
+If `dev` fails with "Electron uninstall", the Electron download never finished.
+Run `node node_modules/electron/install.js` from the repo root.
+
+The hosted edition (the login package) talks to a remote API instead. For
+that, see `package:hosted`, and run the API next to it:
 
 ```bash
 pnpm db:up                          # Postgres via docker
