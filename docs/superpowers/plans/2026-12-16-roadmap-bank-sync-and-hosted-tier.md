@@ -82,3 +82,61 @@ credit card), Sicredi (credit card), Banrisul (credit card).
    invite-only registration, ChatGPT plan usage on the VPS (decision 3).
 
 Release blocker 3 (live OpenAI run) stays with the owner's next AI session.
+
+---
+
+## Step 0 findings — Banrisul via Pluggy Passport MCP (2026-12-16)
+
+Only Banrisul (PF) was connected at the time. No amounts or merchants are recorded
+here on purpose; the findings are structural.
+
+**Coverage.** One item exposes the checking account and the credit card, plus
+investments, loans and identity. Six closed bills come back with `dueDate`,
+`totalAmount` and `minimumPaymentAmount`.
+
+**Open bill — the Banrisul problem is solvable.** Purchases after the closing date
+come as `PENDING`; purchases before it as `POSTED`. Banrisul also posts the **next
+installment of every running plan ahead of time**, dated on the next closing, as
+`PENDING`. So *running bill = PENDING purchases since closing + those pre-posted
+installments*, which is exactly what the owner sums by hand today.
+
+**Installments are only in the description on this view.** Posted rows end in
+`NN/MM` (`04/10`); the pre-posted next installment carries the purchase's *original*
+description (merchant + city, no `NN/MM`) and the same amount. The MCP view does not
+return `installmentNumber`, `billId` or `providerId`; the REST API does (per the docs).
+**The integration must use the REST API, not the MCP.** The MCP is for exploration.
+
+**Bill payment — both legs are visible, and they match exactly.**
+- Checking account: `DEBIT`, category `Transfer - Bank Slip`, description
+  `PAGAMENTO BOLETO`, amount == the bill's `totalAmount`, paid on or a few days
+  before `dueDate`.
+- Credit card: `CREDIT`, category `Credit card payment`, same amount, same day
+  (description varies: `PGTO HOME/OFFICE BANKING`, `SAQUE`).
+Match rule for step 3: amount equal to a bill's `totalAmount` + date within the
+bill's due window + card-side `Credit card payment` → one transfer, not an expense.
+
+**Other own-money movements that must not count as income/expense:**
+- Automatic CDB sweep: `APLICACAO AUTOMATICA CDB` (out) / `RESGATE CDB AUTOMATICO`
+  (in), categories `Investments` / `Fixed income`.
+- PIX from the owner's other accounts: category `Same person transfer` — pairs with
+  a debit on the other institution once it is connected.
+- Cash withdrawal at the branch, also tagged `Same person transfer`.
+So step 3's "transfer" concept must cover investment sweeps and own-account PIX, not
+only card bills.
+
+**Sign convention is per account type.** Checking debits come negative; card
+purchases come positive `DEBIT`; the card-side payment is a `CREDIT` with a negative
+amount. Normalise on `type`, never on the sign of `amount`.
+
+**Foreign currency.** Some card rows are in `USD` with IOF posted as separate BRL
+rows. The import must use the amount in the account currency (the REST API's
+`amountInAccountCurrency`), never the original-currency amount.
+
+**Pluggy's categories are hints only** — English labels, and several are plainly
+wrong (software subscriptions as `Transfers`, a toy shop as `Telecommunications`).
+Our rules + AI categorization stay authoritative; Pluggy's category can feed the AI
+prompt as a hint.
+
+**Still to check** once the other institutions are connected: Nubank PF and PJ (the
+MCP only shows CPF-verified connections, so PJ may need the REST API), Mercado Pago,
+Sicredi.
