@@ -6,9 +6,18 @@ import {
   type ChatGptConnectionStatus,
   ChatGptConnectionStore,
 } from './chatgpt-connection.store'
+import {
+  type ChatGptDiagnosticEvent,
+  ChatGptDiagnostics,
+} from './chatgpt-diagnostics'
+import {
+  type ChatGptConnectionTest,
+  ChatGptOAuthProvider,
+} from './chatgpt-oauth-provider'
 
 /**
- * The ChatGPT plan-usage connection, as three routes.
+ * The ChatGPT plan-usage connection: three routes for the connection itself,
+ * plus `test` and `diagnostics` for checking it against the live service.
  *
  * Registered by `LocalOnlyAiModule` and therefore bound only in the local
  * composition (`app.local.module.ts`); `app.module.ts` must never reach this
@@ -23,7 +32,7 @@ import {
  * leave it. Routing one of those three through the flow instead would add a
  * hop that did nothing but forward.
  *
- * **There is no DTO because there is no input.** None of the three takes a
+ * **There is no DTO because there is no input.** None of the five takes a
  * body, a query parameter or a path parameter: the only input is the caller's
  * identity, which comes from `@CurrentUser()` (set by
  * `ActiveProfileMiddleware` in this composition) and is never read off the
@@ -31,7 +40,7 @@ import {
  * `class-validator`, and an empty DTO class would be ceremony that validates
  * nothing. If any of these ever grows a parameter, it needs a DTO.
  *
- * **No response here can carry a credential.** All three return
+ * **No response here can carry a credential.** The connection routes return
  * `ChatGptConnectionStatus`, which has no field a token could sit in --
  * `chatgpt.controller.spec.ts` asserts that recursively over the real HTTP
  * bodies, and pins the exact key set.
@@ -41,6 +50,8 @@ export class ChatGptController {
   constructor(
     private readonly flow: ChatGptConnectFlow,
     private readonly store: ChatGptConnectionStore,
+    private readonly provider: ChatGptOAuthProvider,
+    private readonly diagnostics: ChatGptDiagnostics,
   ) {}
 
   /**
@@ -62,5 +73,24 @@ export class ChatGptController {
   @Post('disconnect')
   disconnect(@CurrentUser() user: JwtPayload): Promise<ChatGptConnectionStatus> {
     return this.flow.disconnect(user.sub)
+  }
+
+  /**
+   * One categorization of a fictitious row through the real path, reporting
+   * where it stopped (`ChatGptConnectionTest`). Sends no user data.
+   */
+  @Post('test')
+  test(@CurrentUser() user: JwtPayload): Promise<ChatGptConnectionTest> {
+    return this.provider.testConnection(user.sub)
+  }
+
+  /**
+   * The secret-free trail of recent steps and OpenAI response shapes
+   * (`ChatGptDiagnostics`), newest last. Process-wide rather than per user:
+   * this composition serves one profile, on the user's own machine.
+   */
+  @Get('diagnostics')
+  diagnosticsTrail(): { events: ChatGptDiagnosticEvent[] } {
+    return { events: this.diagnostics.list() }
   }
 }

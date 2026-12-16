@@ -11,6 +11,7 @@ import type {
   AiCategorizeResult,
 } from '../dto/categorize-batch.dto'
 import type { ChatGptConnectionStore } from './chatgpt-connection.store'
+import type { DiagnosticsRecorder } from './chatgpt-diagnostics'
 import {
   ChatGptRefreshRetryableError,
   type ChatGptRefreshService,
@@ -207,7 +208,45 @@ export interface ChatGptOAuthProviderDeps {
   fetchImpl: typeof fetch
   /** Per-request timeout; defaults to 60 seconds. */
   timeoutMs?: number
+  /** Where each stop is recorded for the live diagnosis; optional. */
+  diagnostics?: DiagnosticsRecorder
 }
+
+/**
+ * The result of `testConnection`: where the check stopped and what it was
+ * told. `stage` names the step: `connection` (none stored), `scope` (plan
+ * usage not granted), `token` (no usable access token), `request` (the API
+ * refused; `status` and `code` say how) or `response` (it answered -- `ok`
+ * says whether the answer was usable). `model` is the model the API says it
+ * ran, which is how a renamed or substituted model shows up.
+ */
+export interface ChatGptConnectionTest {
+  ok: boolean
+  stage: SkipStage | 'request' | 'response'
+  message: string
+  status: number | null
+  code: string | null
+  requestedModel: string
+  model: string | null
+  latencyMs: number
+}
+
+type SkipStage = 'connection' | 'scope' | 'token'
+
+type RunOutcome =
+  | { kind: 'skipped'; stage: SkipStage; message: string }
+  | { kind: 'failed'; error: ChatGptRequestError }
+  | { kind: 'no_output'; message: string; model: string | null }
+  | { kind: 'answered'; suggestions: RawSuggestions; model: string | null }
+
+/** One fictitious row for `testConnection`: no user data leaves the machine. */
+const TEST_TRANSACTIONS: AiCategorizeInput[] = [
+  { index: 0, description: 'SUPERMARKET EXAMPLE 123', amount: '42.90' },
+]
+const TEST_CANDIDATES: AiCategorizeCandidate[] = [
+  { id: 'test-groceries', name: 'Groceries' },
+  { id: 'test-transport', name: 'Transport' },
+]
 
 /**
  * Categorizes a batch of import rows through the user's own ChatGPT plan, via
@@ -251,10 +290,12 @@ export class ChatGptOAuthProvider implements AiProvider {
   private readonly refresh: ChatGptOAuthProviderDeps['refresh']
   private readonly store: ChatGptOAuthProviderDeps['store']
   private readonly fetchImpl: typeof fetch
+  private readonly diagnostics: DiagnosticsRecorder | undefined
 
   constructor(deps: ChatGptOAuthProviderDeps) {
     this.refresh = deps.refresh
     this.store = deps.store
+    this.diagnostics = deps.diagnostics
     const timeoutMs = deps.timeoutMs ?? REQUEST_TIMEOUT_MS
     this.fetchImpl = (input, init) =>
       deps.fetchImpl(input, { ...init, signal: AbortSignal.timeout(timeoutMs) })
@@ -292,20 +333,146 @@ export class ChatGptOAuthProvider implements AiProvider {
     if (args.transactions.length === 0 || args.candidates.length === 0) {
       return []
     }
+    const outcome = await this.run(
+      args.userId,
+      args.transactions,
+      args.candidates,
+    )
+    switch (outcome.kind) {
+      case 'skipped':
+      case 'no_output':
+        return []
+      case 'failed':
+        throw outcome.error
+      case 'answered':
+        this.diagnostics?.record(
+          'categorize',
+          'ok',
+          `${outcome.model ?? MODEL} answered for ${args.transactions.length} row(s)`,
+        )
+        return mapSuggestions(outcome.suggestions, args.candidates)
+    }
+  }
 
+  /**
+   * One minimal categorization of a synthetic row, through exactly the path
+   * an import takes (status, token, request shape, the 401 retry, output
+   * parsing), reporting *where* it stopped instead of the silent `[]` an
+   * import gets. Behind the settings panel's "Test connection" button: the
+   * live check for release blocker 3 without having to import a file.
+   *
+   * The row is fictitious, so no user data is sent. Like every result here,
+   * the returned value has no field a credential could ride in.
+   */
+  async testConnection(userId: string): Promise<ChatGptConnectionTest> {
+    const started = Date.now()
+    const finish = (
+      partial: Omit<ChatGptConnectionTest, 'latencyMs' | 'requestedModel'>,
+    ): ChatGptConnectionTest => {
+      const result = {
+        ...partial,
+        requestedModel: MODEL,
+        latencyMs: Date.now() - started,
+      }
+      this.diagnostics?.record(
+        'test',
+        result.ok ? 'ok' : 'error',
+        `${result.stage}: ${result.message}`,
+        { status: result.status, errorCode: result.code, model: result.model },
+      )
+      return result
+    }
+
+    let outcome: RunOutcome
+    try {
+      outcome = await this.run(userId, TEST_TRANSACTIONS, TEST_CANDIDATES)
+    } catch (error) {
+      return finish({
+        ok: false,
+        stage: 'token',
+        message: (error as Error).message,
+        status: null,
+        code: null,
+        model: null,
+      })
+    }
+
+    switch (outcome.kind) {
+      case 'skipped':
+        return finish({
+          ok: false,
+          stage: outcome.stage,
+          message: outcome.message,
+          status: null,
+          code: null,
+          model: null,
+        })
+      case 'failed':
+        return finish({
+          ok: false,
+          stage: 'request',
+          message: outcome.error.message,
+          status: outcome.error.status,
+          code: outcome.error.code,
+          model: null,
+        })
+      case 'no_output':
+        return finish({
+          ok: false,
+          stage: 'response',
+          message: outcome.message,
+          status: 200,
+          code: null,
+          model: outcome.model,
+        })
+      case 'answered': {
+        const mapped = mapSuggestions(outcome.suggestions, TEST_CANDIDATES)
+        return finish({
+          ok: true,
+          stage: 'response',
+          message: `Answered with ${mapped.length} valid suggestion(s).`,
+          status: 200,
+          code: null,
+          model: outcome.model,
+        })
+      }
+    }
+  }
+
+  /**
+   * The request itself, shared by `categorizeBatch` and `testConnection`.
+   * Returns where it stopped rather than collapsing every stop into `[]`;
+   * the two callers decide what each means to them. Throws only what the
+   * refresh service throws and does not classify as retryable.
+   */
+  private async run(
+    userId: string,
+    transactions: AiCategorizeInput[],
+    candidates: AiCategorizeCandidate[],
+  ): Promise<RunOutcome> {
     // Checked before a token is asked for: with `sharing` off there is nothing
     // a refresh could help with, so none is made.
-    const status = await this.store.status(args.userId)
-    if (!status.connected || !status.sharing) return []
+    const status = await this.store.status(userId)
+    if (!status.connected) {
+      return this.skip('connection', 'ChatGPT is not connected.')
+    }
+    if (!status.sharing) {
+      return this.skip(
+        'scope',
+        'The sign-in did not grant plan usage (scope chatgpt.tokens.use.direct), so nothing is sent.',
+      )
+    }
 
-    const token = await this.accessToken(args.userId)
-    if (token === null) return []
+    const token = await this.accessToken(userId)
+    if (token === null) {
+      return this.skip('token', 'No usable access token could be had just now.')
+    }
 
     const body = JSON.stringify({
       model: MODEL,
       store: false,
       max_output_tokens: MAX_OUTPUT_TOKENS,
-      input: buildPrompt(args.transactions, args.candidates, SUBMIT_INSTRUCTION),
+      input: buildPrompt(transactions, candidates, SUBMIT_INSTRUCTION),
       text: {
         format: {
           type: 'json_schema',
@@ -316,14 +483,24 @@ export class ChatGptOAuthProvider implements AiProvider {
       },
     })
 
-    let response = await this.post(token, body)
+    let response: Response
+    try {
+      response = await this.post(token, body)
+    } catch (error) {
+      return this.fail(error as ChatGptRequestError)
+    }
     let code = response.ok ? null : await readErrorCode(response)
 
     // An error the API names tells us why; a fresh token does not change it.
     // Only an unexplained 401 is worth one more try.
     if (response.status === 401 && !isSharingCode(code)) {
-      const retryToken = await this.accessToken(args.userId)
-      if (retryToken === null) return []
+      const retryToken = await this.accessToken(userId)
+      if (retryToken === null) {
+        return this.skip(
+          'token',
+          'The access token was rejected and no new one could be had.',
+        )
+      }
       // Only re-send when the token actually changed. `accessTokenFor`
       // decides expiry from the LOCAL clock, so if OpenAI's clock is ahead
       // of ours it hands back the very same string -- and re-posting it
@@ -335,44 +512,71 @@ export class ChatGptOAuthProvider implements AiProvider {
         this.logger.warn(
           'ChatGPT rejected the access token and refreshing returned the same one; not retrying.',
         )
-        throw failure(response.status, code)
+        return this.fail(failure(response.status, code))
       }
-      response = await this.post(retryToken, body)
+      try {
+        response = await this.post(retryToken, body)
+      } catch (error) {
+        return this.fail(error as ChatGptRequestError)
+      }
       code = response.ok ? null : await readErrorCode(response)
     }
 
-    if (!response.ok) throw failure(response.status, code)
+    if (!response.ok) return this.fail(failure(response.status, code))
 
     let data: unknown
     try {
       data = await response.json()
     } catch {
       // `json()` on a malformed body quotes its first characters.
-      throw new ChatGptRequestError('ChatGPT response could not be parsed.', {
-        status: response.status,
-        code: null,
-        retryable: false,
-      })
+      return this.fail(
+        new ChatGptRequestError('ChatGPT response could not be parsed.', {
+          status: response.status,
+          code: null,
+          retryable: false,
+        }),
+      )
     }
+    const model = responseModel(data)
 
     const text = outputText(data)
     if (text === null) {
-      this.logger.warn('ChatGPT response had no output text')
-      return []
+      return this.noOutput('ChatGPT response had no output text', model)
     }
     let parsed: unknown
     try {
       parsed = JSON.parse(text)
     } catch {
-      this.logger.warn('ChatGPT output text was not valid JSON')
-      return []
+      return this.noOutput('ChatGPT output text was not valid JSON', model)
     }
     if (typeof parsed !== 'object' || parsed === null) {
-      this.logger.warn('ChatGPT output text was not a JSON object')
-      return []
+      return this.noOutput('ChatGPT output text was not a JSON object', model)
     }
+    return { kind: 'answered', suggestions: parsed as RawSuggestions, model }
+  }
 
-    return mapSuggestions(parsed as RawSuggestions, args.candidates)
+  private skip(stage: SkipStage, message: string): RunOutcome {
+    this.diagnostics?.record(
+      'categorize',
+      'info',
+      `skipped at ${stage}: ${message}`,
+    )
+    return { kind: 'skipped', stage, message }
+  }
+
+  private fail(error: ChatGptRequestError): RunOutcome {
+    this.diagnostics?.record('categorize', 'error', error.message, {
+      status: error.status,
+      errorCode: error.code,
+      retryable: error.retryable,
+    })
+    return { kind: 'failed', error }
+  }
+
+  private noOutput(message: string, model: string | null): RunOutcome {
+    this.logger.warn(message)
+    this.diagnostics?.record('categorize', 'error', message, { model })
+    return { kind: 'no_output', message, model }
   }
 
   /**
@@ -388,7 +592,10 @@ export class ChatGptOAuthProvider implements AiProvider {
     try {
       return await this.refresh.accessTokenFor(userId)
     } catch (error) {
-      if (error instanceof ChatGptRefreshRetryableError) return null
+      if (error instanceof ChatGptRefreshRetryableError) {
+        this.diagnostics?.record('token', 'error', error.message)
+        return null
+      }
       throw error
     }
   }
@@ -458,6 +665,13 @@ function failure(status: number, code: string | null): ChatGptRequestError {
  * top level is what the official SDKs add for convenience. Both are read, so
  * this does not depend on which one the endpoint returns.
  */
+/** The model the Responses API says it ran, when it says one. */
+function responseModel(data: unknown): string | null {
+  if (typeof data !== 'object' || data === null) return null
+  const model = (data as { model?: unknown }).model
+  return typeof model === 'string' && model ? model : null
+}
+
 function outputText(data: unknown): string | null {
   if (typeof data !== 'object' || data === null) return null
   const record = data as { output_text?: unknown; output?: unknown }

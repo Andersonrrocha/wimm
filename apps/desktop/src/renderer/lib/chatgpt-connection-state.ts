@@ -431,3 +431,99 @@ export function readChatGptFailure(error: unknown): ChatGptFailure {
     errorCode: nonEmptyString(data.code) ?? undefined,
   }
 }
+
+/**
+ * The result of `POST /ai/chatgpt/test`, rebuilt from named fields only, the
+ * same way `readChatGptStatus` is: nothing else in the payload reaches React
+ * state. `stage` says where the check stopped (see `ChatGptConnectionTest`
+ * on the API).
+ */
+export type ChatGptTestStage =
+  | 'connection'
+  | 'scope'
+  | 'token'
+  | 'request'
+  | 'response'
+
+export interface ChatGptTestResult {
+  ok: boolean
+  stage: ChatGptTestStage
+  status: number | null
+  code: string | null
+  requestedModel: string | null
+  model: string | null
+  latencyMs: number | null
+}
+
+const TEST_STAGES: readonly ChatGptTestStage[] = [
+  'connection',
+  'scope',
+  'token',
+  'request',
+  'response',
+]
+
+export function readChatGptTest(payload: unknown): ChatGptTestResult {
+  const row = (payload ?? {}) as Record<string, unknown>
+  const stage = TEST_STAGES.includes(row.stage as ChatGptTestStage)
+    ? (row.stage as ChatGptTestStage)
+    : 'request'
+  return {
+    ok: row.ok === true,
+    stage,
+    status: typeof row.status === 'number' ? row.status : null,
+    code: nonEmptyString(row.code),
+    requestedModel: nonEmptyString(row.requestedModel),
+    model: nonEmptyString(row.model),
+    latencyMs: typeof row.latencyMs === 'number' ? row.latencyMs : null,
+  }
+}
+
+export interface ChatGptTestDescription {
+  tone: ChatGptTone
+  messageKey: string
+  values: Record<string, string>
+}
+
+/**
+ * Which message a test result gets. A refusal carrying one of the API's own
+ * plan-sharing codes reuses the message the connection panel already has for
+ * it; any other refusal shows its status and code verbatim, because the
+ * point of this button is to say exactly what the live service answered.
+ */
+export function describeChatGptTest(
+  result: ChatGptTestResult,
+): ChatGptTestDescription {
+  const model = result.model ?? result.requestedModel ?? '?'
+  if (result.ok) {
+    return {
+      tone: 'info',
+      messageKey: 'ai.chatgpt.test.ok',
+      values: {
+        model,
+        seconds:
+          result.latencyMs === null ? '?' : (result.latencyMs / 1000).toFixed(1),
+      },
+    }
+  }
+  if (result.stage === 'request') {
+    const known =
+      result.code === null ? undefined : SHARING_FAILURES.get(result.code)
+    if (known !== undefined) {
+      return { tone: 'error', messageKey: known.messageKey, values: {} }
+    }
+    return {
+      tone: 'error',
+      messageKey: 'ai.chatgpt.test.request',
+      values: {
+        status: result.status === null ? '—' : String(result.status),
+        code: result.code ?? '—',
+      },
+    }
+  }
+  return {
+    tone: 'error',
+    messageKey: `ai.chatgpt.test.${result.stage}`,
+    values: { model },
+  }
+}

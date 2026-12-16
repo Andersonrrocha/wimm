@@ -3,8 +3,10 @@ import {
   CHATGPT_SHARING_FAILURE_CODES,
   CHATGPT_SIGN_IN_TIMED_OUT_CODE,
   describeChatGptState,
+  describeChatGptTest,
   readChatGptFailure,
   readChatGptStatus,
+  readChatGptTest,
   shouldOfferRetry,
 } from './chatgpt-connection-state'
 
@@ -503,4 +505,81 @@ describe('readChatGptFailure', () => {
     )
     expect(readChatGptFailure(new Error('network down')).errorCode).toBe(undefined)
   })
+})
+
+describe('readChatGptTest', () => {
+  it('keeps only the named fields, and nothing else the payload carries', () => {
+    const result = readChatGptTest({
+      ok: true,
+      stage: 'response',
+      status: 200,
+      code: null,
+      requestedModel: 'gpt-5-mini',
+      model: 'gpt-5-mini-2026',
+      latencyMs: 1234,
+      access_token: 'should-not-survive',
+    })
+    expect(result).toEqual({
+      ok: true,
+      stage: 'response',
+      status: 200,
+      code: null,
+      requestedModel: 'gpt-5-mini',
+      model: 'gpt-5-mini-2026',
+      latencyMs: 1234,
+    })
+  })
+
+  it('reads an unknown stage or an empty payload as a failed request', () => {
+    expect(readChatGptTest({ stage: 'elsewhere' })).toMatchObject({
+      ok: false,
+      stage: 'request',
+    })
+    expect(readChatGptTest(undefined)).toMatchObject({ ok: false, stage: 'request' })
+  })
+})
+
+describe('describeChatGptTest', () => {
+  const base = readChatGptTest({ requestedModel: 'gpt-5-mini' })
+
+  it('names the model that answered and how long it took', () => {
+    expect(
+      describeChatGptTest({ ...base, ok: true, stage: 'response', model: 'gpt-5-mini-x', latencyMs: 2500 }),
+    ).toEqual({
+      tone: 'info',
+      messageKey: 'ai.chatgpt.test.ok',
+      values: { model: 'gpt-5-mini-x', seconds: '2.5' },
+    })
+  })
+
+  it('reuses the panel message for a plan-sharing code', () => {
+    expect(
+      describeChatGptTest({
+        ...base,
+        stage: 'request',
+        status: 429,
+        code: 'subscription_sharing_usage_limit_exceeded',
+      }).messageKey,
+    ).toBe('ai.chatgpt.limitReached')
+  })
+
+  it('shows any other refusal verbatim', () => {
+    expect(
+      describeChatGptTest({ ...base, stage: 'request', status: 404, code: 'model_not_found' }),
+    ).toEqual({
+      tone: 'error',
+      messageKey: 'ai.chatgpt.test.request',
+      values: { status: '404', code: 'model_not_found' },
+    })
+  })
+
+  it.each(['connection', 'scope', 'token', 'response'] as const)(
+    'has a message of its own for the %s stage',
+    (stage) => {
+      expect(describeChatGptTest({ ...base, stage })).toMatchObject({
+        tone: 'error',
+        messageKey: `ai.chatgpt.test.${stage}`,
+      })
+    },
+  )
 })

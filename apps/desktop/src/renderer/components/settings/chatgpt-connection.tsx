@@ -7,10 +7,13 @@ import { apiClient } from '../../lib/api-client'
 import {
   type ChatGptFailure,
   type ChatGptStatus,
+  type ChatGptTestDescription,
   type ChatGptTone,
   describeChatGptState,
+  describeChatGptTest,
   readChatGptFailure,
   readChatGptStatus,
+  readChatGptTest,
   shouldOfferRetry,
 } from '../../lib/chatgpt-connection-state'
 import { cn } from '../../lib/cn'
@@ -155,6 +158,34 @@ export function ChatGptConnection({
     onError: (error: unknown) => setFailure(readChatGptFailure(error)),
   })
 
+  // "Test connection": one categorization of a fictitious row through the
+  // real path, so a live failure says where it stopped instead of an import
+  // quietly getting no suggestions. A network or server failure of the call
+  // itself is its own message; only a real answer is described.
+  const [testOutcome, setTestOutcome] = useState<
+    ChatGptTestDescription | 'failed' | null
+  >(null)
+  const testMut = useMutation({
+    mutationFn: async () =>
+      readChatGptTest((await apiClient.post('/ai/chatgpt/test')).data),
+    onMutate: () => setTestOutcome(null),
+    onSuccess: (result) => setTestOutcome(describeChatGptTest(result)),
+    onError: () => setTestOutcome('failed'),
+  })
+
+  // "Copy diagnostics": the API's secret-free trail of recent steps, as
+  // JSON on the clipboard, for sharing when a live attempt fails.
+  const [copyState, setCopyState] = useState<'copied' | 'failed' | null>(null)
+  const copyMut = useMutation({
+    mutationFn: async () => {
+      const { data } = await apiClient.get('/ai/chatgpt/diagnostics')
+      await navigator.clipboard.writeText(JSON.stringify(data, null, 2))
+    },
+    onMutate: () => setCopyState(null),
+    onSuccess: () => setCopyState('copied'),
+    onError: () => setCopyState('failed'),
+  })
+
   const status = statusQuery.data ?? NO_CONNECTION
   const dfLocale = useMemo(
     () => dateFnsLocaleForLang(i18n.language),
@@ -189,7 +220,8 @@ export function ChatGptConnection({
   // fix. What this round does instead is make the end of that wait say what
   // actually happened -- `ai.chatgpt.timedOut` rather than a claim that
   // ChatGPT refused the request.
-  const busy = connectMut.isPending || disconnectMut.isPending
+  const busy =
+    connectMut.isPending || disconnectMut.isPending || testMut.isPending
 
   return (
     <div className="flex flex-col gap-3 rounded-sm border border-line bg-surface-2 p-3">
@@ -272,6 +304,28 @@ export function ChatGptConnection({
           </Button>
         )}
 
+        {status.connected ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => testMut.mutate()}
+            disabled={busy}
+          >
+            {testMut.isPending
+              ? t('ai.chatgpt.test.running')
+              : t('ai.chatgpt.test.button')}
+          </Button>
+        ) : null}
+
+        <Button
+          variant="subtle"
+          size="sm"
+          onClick={() => copyMut.mutate()}
+          disabled={copyMut.isPending}
+        >
+          {t('ai.chatgpt.diagnostics.copy')}
+        </Button>
+
         {/* The rule itself, and why `retryable` alone is not it, are in
             `shouldOfferRetry`'s own doc comment -- it lives in
             `renderer/lib` so the unit harness can pin it. */}
@@ -290,6 +344,38 @@ export function ChatGptConnection({
           </Button>
         ) : null}
       </div>
+
+      {testOutcome === null ? null : (
+        <p
+          role="status"
+          className={cn(
+            'm-0 text-wm-xs normal-case leading-relaxed tracking-normal',
+            testOutcome === 'failed'
+              ? toneClass.error
+              : toneClass[testOutcome.tone],
+          )}
+        >
+          {testOutcome === 'failed'
+            ? t('ai.chatgpt.test.failed')
+            : t(testOutcome.messageKey, testOutcome.values)}
+        </p>
+      )}
+
+      {copyState === null ? null : (
+        <p
+          role="status"
+          className={cn(
+            'm-0 text-wm-xs normal-case tracking-normal',
+            copyState === 'copied' ? 'text-fg-muted' : 'text-negative',
+          )}
+        >
+          {t(
+            copyState === 'copied'
+              ? 'ai.chatgpt.diagnostics.copied'
+              : 'ai.chatgpt.diagnostics.failed',
+          )}
+        </p>
+      )}
     </div>
   )
 }

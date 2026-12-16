@@ -150,6 +150,21 @@ credit card), Sicredi (credit card), Banrisul (credit card).
 
 Release blocker 3 (live OpenAI run) stays with the owner's next AI session.
 
+**ChatGPT plan usage — the order agreed on 2026-12-16:**
+- **A. Instrumentation.** Done 2026-12-16. The diagnostic trail plus the "Test
+  connection" and "Copy diagnostics" buttons; see release blocker 3.
+- **B. Live run on the owner's machine.** Runs over Remote Control. The owner
+  signs in to the browser; the session reads the trail and fixes what it shows.
+- **C. ChatGPT on the VPS.** Starts only after B, because it reuses the same
+  sign-in.
+  - The desktop runs the sign-in locally and hands the tokens to the server,
+    encrypted per user.
+  - The server stores them, refreshes them and makes the calls, so imports made
+    on the VPS (mobile included) can use them.
+  - Only the desktop can connect.
+  - Gated by a new `CHATGPT_PLAN` flag, granted by invite.
+  - Proposed; not yet confirmed by the owner.
+
 ---
 
 ## Step 0 findings — Banrisul via Pluggy Passport MCP (2026-12-16)

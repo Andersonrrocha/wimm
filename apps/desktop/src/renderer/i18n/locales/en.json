@@ -158,7 +158,23 @@
       "routeNotSupported": "The categorization request used a route that ChatGPT plan sharing does not support.",
       "invalidUser": "ChatGPT could not validate the subscription for this account.",
       "userUnavailable": "This ChatGPT account or workspace is temporarily unavailable. Trying again later may work.",
-      "unknownError": "ChatGPT refused the request for a reason WIMM does not recognise. Trying again may work."
+      "unknownError": "ChatGPT refused the request for a reason WIMM does not recognise. Trying again may work.",
+      "test": {
+        "button": "Test connection",
+        "running": "Testing…",
+        "ok": "It works: {{model}} answered in {{seconds}}s.",
+        "connection": "ChatGPT is not connected, so there is nothing to test.",
+        "scope": "The sign-in did not grant plan usage, so ChatGPT cannot be used for categorization. Reconnect and approve plan usage.",
+        "token": "No valid access could be obtained from ChatGPT. Reconnecting usually fixes this.",
+        "request": "ChatGPT refused the request (status {{status}}, code {{code}}).",
+        "response": "{{model}} answered, but the answer could not be used.",
+        "failed": "The test could not run. Copy the diagnostics and share them."
+      },
+      "diagnostics": {
+        "copy": "Copy diagnostics",
+        "copied": "Diagnostics copied. They contain no passwords or tokens.",
+        "failed": "The diagnostics could not be copied."
+      }
     }
   },
   "quickAdd": {

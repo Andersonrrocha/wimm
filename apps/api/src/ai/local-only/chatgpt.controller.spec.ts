@@ -227,11 +227,39 @@ describe('ChatGpt controller (behavioral, over the real local composition)', () 
     })
   })
 
+  it('test reports where it stopped, sends nothing without a connection, and carries no credential', async () => {
+    const response = await call('/ai/chatgpt/test', 'POST')
+    expect(response.status).toBeLessThan(400)
+    const body = (await response.json()) as Record<string, unknown>
+    expect(body).toMatchObject({ ok: false, stage: 'connection' })
+    assertNoCredentialKeys(body)
+    expect(Object.keys(body).sort()).toEqual([
+      'code',
+      'latencyMs',
+      'message',
+      'model',
+      'ok',
+      'requestedModel',
+      'stage',
+      'status',
+    ])
+  })
+
+  it('diagnostics returns the trail, including that test, and no credential', async () => {
+    const response = await call('/ai/chatgpt/diagnostics')
+    expect(response.status).toBe(200)
+    const body = (await response.json()) as { events: Array<{ step: string }> }
+    expect(body.events.map((event) => event.step)).toContain('test')
+    assertNoCredentialKeys(body)
+  })
+
   it('rejects every route without the session token', async () => {
     for (const [path, method] of [
       ['/ai/chatgpt/status', 'GET'],
       ['/ai/chatgpt/connect', 'POST'],
       ['/ai/chatgpt/disconnect', 'POST'],
+      ['/ai/chatgpt/test', 'POST'],
+      ['/ai/chatgpt/diagnostics', 'GET'],
     ] as const) {
       expect((await call(path, method, false)).status).toBe(401)
     }

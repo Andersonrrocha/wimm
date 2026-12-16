@@ -41,6 +41,7 @@ import {
   ChatGptConnectFlow,
 } from './chatgpt-connect-flow'
 import { ChatGptConnectionStore } from './chatgpt-connection.store'
+import { ChatGptDiagnostics } from './chatgpt-diagnostics'
 import { DYNAMIC_CLIENT_ID, type OidcConfig } from './chatgpt-oidc'
 import type { ChatGptExchange } from './chatgpt-token-exchange'
 import { applySqliteMigrationChain } from '../../prisma/local/sqlite-migration-chain'
@@ -182,6 +183,7 @@ describe('ChatGptConnectFlow', () => {
       timeoutMs?: number
       fetchImpl?: typeof fetch
       requestTimeoutMs?: number
+      diagnostics?: ChatGptDiagnostics
     } = {},
   ): Harness {
     const events: string[] = []
@@ -267,6 +269,7 @@ describe('ChatGptConnectFlow', () => {
       timeoutMs: options.timeoutMs,
       fetchImpl: options.fetchImpl,
       requestTimeoutMs: options.requestTimeoutMs,
+      diagnostics: options.diagnostics,
     })
 
     return {
@@ -801,6 +804,45 @@ describe('ChatGptConnectFlow', () => {
         expect(message).not.toContain(h.request().verifier)
         expect(message).not.toContain(h.request().state)
       }
+    })
+  })
+
+  describe('the diagnostic trail', () => {
+    const quiet = () =>
+      new ChatGptDiagnostics({ log: () => undefined, warn: () => undefined })
+
+    it('records each step of a sign-in, with the granted scope and lifetime, and no credential', async () => {
+      const diagnostics = quiet()
+      await harness({ diagnostics }).flow.connect(userId)
+      const trail = diagnostics.list()
+      expect(trail.map((event) => `${event.step}:${event.outcome}`)).toEqual([
+        'connect:info',
+        'browser:ok',
+        'callback:ok',
+        'exchange:ok',
+        'connect:ok',
+      ])
+      const exchange = trail.find((event) => event.step === 'exchange')!
+      expect(exchange.detail).toMatchObject({ refreshable: true })
+      expect(typeof exchange.detail?.scopes).toBe('string')
+      expect(typeof exchange.detail?.expiresInSeconds).toBe('number')
+      const text = JSON.stringify(trail)
+      for (const secret of Object.values(SENTINEL)) {
+        expect(text).not.toContain(secret)
+      }
+    })
+
+    it('records why a sign-in ended, when it fails', async () => {
+      const diagnostics = quiet()
+      await rejection(
+        harness({
+          diagnostics,
+          onBrowserOpen: (_ok, refuse) => refuse(new ChatGptSignInDeniedError()),
+        }).flow.connect(userId),
+      )
+      const last = diagnostics.list().at(-1)!
+      expect(last).toMatchObject({ step: 'connect', outcome: 'error' })
+      expect(last.summary).toContain('declined')
     })
   })
 })

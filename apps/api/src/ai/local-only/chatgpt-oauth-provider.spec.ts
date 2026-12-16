@@ -6,6 +6,7 @@ import {
   ChatGptRequestError,
 } from './chatgpt-oauth-provider'
 import { ChatGptRefreshRetryableError } from './chatgpt-refresh.service'
+import { ChatGptDiagnostics } from './chatgpt-diagnostics'
 
 /**
  * Sentinels are random per run. A fixed short string ('at', 'tok') is a
@@ -59,6 +60,7 @@ interface Options {
   tokens?: Array<string | null | Error>
   /** One entry per fetch: a response, or an error to reject with. */
   responses?: Array<Response | Error>
+  diagnostics?: ChatGptDiagnostics
 }
 
 /**
@@ -103,6 +105,7 @@ function build(options: Options = {}) {
     refresh: { accessTokenFor },
     store: { status },
     fetchImpl,
+    diagnostics: options.diagnostics,
   })
   return { provider, calls, accessTokenFor, status }
 }
@@ -783,6 +786,152 @@ describe('ChatGptOAuthProvider', () => {
       expect(logged.length).toBeGreaterThan(0)
       expect(JSON.stringify(logged)).not.toContain(TOKEN_A)
       expect(JSON.stringify(logged)).not.toContain(TOKEN_B)
+    })
+  })
+
+  describe('testConnection', () => {
+    const silentDiagnostics = () =>
+      new ChatGptDiagnostics({ log: () => undefined, warn: () => undefined })
+
+    it('reports success with the model the API says it ran, through the real request shape', async () => {
+      const { provider, calls } = build({
+        responses: [
+          json(200, {
+            model: 'gpt-5-mini-2026-01-01',
+            output_text: JSON.stringify({
+              suggestions: [
+                { index: 0, categoryId: 'test-groceries', confidence: 0.9 },
+              ],
+            }),
+          }),
+        ],
+      })
+      const result = await provider.testConnection(USER)
+      expect(result).toMatchObject({
+        ok: true,
+        stage: 'response',
+        status: 200,
+        code: null,
+        requestedModel: 'gpt-5-mini',
+        model: 'gpt-5-mini-2026-01-01',
+      })
+      expect(typeof result.latencyMs).toBe('number')
+      // Same body an import sends: model, store:false, strict schema.
+      expect(calls).toHaveLength(1)
+      expect(calls[0].body).toMatchObject({
+        model: 'gpt-5-mini',
+        store: false,
+        text: { format: { type: 'json_schema', strict: true } },
+      })
+      // The row is fictitious: nothing from a real import is in the prompt.
+      expect(JSON.stringify(calls[0].body)).toContain('SUPERMARKET EXAMPLE 123')
+    })
+
+    it('stops at connection, sending nothing, when none is stored', async () => {
+      const { provider, calls, accessTokenFor } = build({
+        status: { connected: false, sharing: false },
+      })
+      expect(await provider.testConnection(USER)).toMatchObject({
+        ok: false,
+        stage: 'connection',
+      })
+      expect(accessTokenFor).not.toHaveBeenCalled()
+      expect(calls).toHaveLength(0)
+    })
+
+    it('stops at scope when plan usage was not granted', async () => {
+      const { provider, calls } = build({ status: { sharing: false } })
+      const result = await provider.testConnection(USER)
+      expect(result).toMatchObject({ ok: false, stage: 'scope' })
+      expect(result.message).toContain('chatgpt.tokens.use.direct')
+      expect(calls).toHaveLength(0)
+    })
+
+    it('stops at token on a retryable refresh failure and on one it does not classify', async () => {
+      const retryable = build({
+        tokens: [new ChatGptRefreshRetryableError('refresh is down')],
+      })
+      expect(await retryable.provider.testConnection(USER)).toMatchObject({
+        ok: false,
+        stage: 'token',
+      })
+      const thrown = build({ tokens: [new Error('grant revoked')] })
+      expect(await thrown.provider.testConnection(USER)).toMatchObject({
+        ok: false,
+        stage: 'token',
+        message: 'grant revoked',
+      })
+    })
+
+    it('reports the status and the API error code when the request is refused', async () => {
+      const { provider } = build({
+        responses: [
+          json(429, {
+            error: { code: 'subscription_sharing_usage_limit_exceeded' },
+          }),
+        ],
+      })
+      expect(await provider.testConnection(USER)).toMatchObject({
+        ok: false,
+        stage: 'request',
+        status: 429,
+        code: 'subscription_sharing_usage_limit_exceeded',
+      })
+    })
+
+    it('reports a 404 for an unknown model as a refused request, with its status', async () => {
+      const { provider } = build({
+        responses: [
+          json(404, {
+            error: { code: 'model_not_found', message: 'The model does not exist' },
+          }),
+        ],
+      })
+      expect(await provider.testConnection(USER)).toMatchObject({
+        ok: false,
+        stage: 'request',
+        status: 404,
+      })
+    })
+
+    it('reports an answer with no usable output as a response failure', async () => {
+      const { provider } = build({
+        responses: [json(200, { model: 'gpt-5-mini', output: [] })],
+      })
+      expect(await provider.testConnection(USER)).toMatchObject({
+        ok: false,
+        stage: 'response',
+        model: 'gpt-5-mini',
+      })
+    })
+
+    it('records each stop for the diagnosis, and never a token', async () => {
+      const diagnostics = silentDiagnostics()
+      const { provider } = build({
+        diagnostics,
+        tokens: [TOKEN_A, TOKEN_B],
+        responses: [
+          json(401, { error: { code: 'invalid_token' } }),
+          json(403, {
+            error: { code: 'subscription_sharing_user_not_eligible' },
+          }),
+        ],
+      })
+      await provider.testConnection(USER)
+      const trail = JSON.stringify(diagnostics.list())
+      expect(trail).toContain('subscription_sharing_user_not_eligible')
+      expect(trail).not.toContain(TOKEN_A)
+      expect(trail).not.toContain(TOKEN_B)
+    })
+
+    it('leaves categorizeBatch failing closed exactly as before', async () => {
+      const diagnostics = silentDiagnostics()
+      const { provider } = build({
+        diagnostics,
+        status: { sharing: false },
+      })
+      await expect(run(provider)).resolves.toEqual([])
+      expect(diagnostics.list().map((event) => event.step)).toEqual(['categorize'])
     })
   })
 })

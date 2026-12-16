@@ -158,7 +158,23 @@
       "routeNotSupported": "A categorização usou uma rota que o compartilhamento de plano do ChatGPT não suporta.",
       "invalidUser": "O ChatGPT não conseguiu validar a assinatura desta conta.",
       "userUnavailable": "Esta conta ou workspace do ChatGPT está temporariamente indisponível. Tentar mais tarde pode funcionar.",
-      "unknownError": "O ChatGPT recusou a solicitação por um motivo que o WIMM não reconhece. Tentar de novo pode funcionar."
+      "unknownError": "O ChatGPT recusou a solicitação por um motivo que o WIMM não reconhece. Tentar de novo pode funcionar.",
+      "test": {
+        "button": "Testar conexão",
+        "running": "Testando…",
+        "ok": "Funcionou: {{model}} respondeu em {{seconds}}s.",
+        "connection": "O ChatGPT não está conectado, então não há o que testar.",
+        "scope": "O login não liberou o uso do plano, então o ChatGPT não pode ser usado na categorização. Reconecte e aprove o uso do plano.",
+        "token": "Não foi possível obter um acesso válido do ChatGPT. Reconectar costuma resolver.",
+        "request": "O ChatGPT recusou o pedido (status {{status}}, código {{code}}).",
+        "response": "{{model}} respondeu, mas a resposta não pôde ser usada.",
+        "failed": "O teste não conseguiu rodar. Copie o diagnóstico e compartilhe."
+      },
+      "diagnostics": {
+        "copy": "Copiar diagnóstico",
+        "copied": "Diagnóstico copiado. Ele não contém senhas nem tokens.",
+        "failed": "Não foi possível copiar o diagnóstico."
+      }
     }
   },
   "quickAdd": {

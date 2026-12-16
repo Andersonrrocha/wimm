@@ -37,6 +37,32 @@ platform, and that the `subscription_sharing_*` error codes arrive in the shape
 **Instrument the first live run** rather than treating a silent no-suggestion
 as a bug to debug from scratch.
 
+**Instrumentation: done 2026-12-16.** What remains is the live run itself.
+
+- `ChatGptDiagnostics` (`apps/api/src/ai/local-only/chatgpt-diagnostics.ts`)
+  records every step of sign-in, refresh and categorization. Each OpenAI
+  response is recorded as a credential-free summary: endpoint, status, field
+  names, granted `scope`, `expires_in`, the id_token's claim names with
+  `noncePresent`, JWKS key shapes, the model the API ran, and error
+  `code`/`message`. Each event is logged by the API (the `pnpm dev` terminal)
+  and kept in memory.
+- `POST /ai/chatgpt/test` runs one categorization of a fictitious row through
+  the real path and says where it stopped: `connection`, `scope`, `token`,
+  `request` (with status and code) or `response`. In the app it is the
+  **Test connection** button in Settings → Preferences → AI → ChatGPT.
+- `GET /ai/chatgpt/diagnostics` returns the trail. In the app it is the **Copy
+  diagnostics** button.
+
+**Live-run checklist:**
+1. Connect.
+2. Press **Test connection**.
+3. Copy the diagnostics.
+4. Read each assumption off the trail:
+   - the `exchange` event's `scopes` and `expiresInSeconds`;
+   - the token response's `identityTokenShape.noncePresent`;
+   - the JWKS `keys` shape;
+   - the `test` event's `model` and `errorCode`.
+
 ---
 
 ## Closed

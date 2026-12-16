@@ -11,6 +11,7 @@ import type {
   ChatGptConnectionStatus,
   ChatGptConnectionStore,
 } from './chatgpt-connection.store'
+import type { DiagnosticsRecorder } from './chatgpt-diagnostics'
 import type { OidcConfig } from './chatgpt-oidc'
 import { type exchangeCode } from './chatgpt-token-exchange'
 
@@ -131,6 +132,8 @@ export interface ChatGptConnectDeps {
   fetchImpl?: typeof fetch
   /** Per-request budget for discovery and the exchange; defaults to 30 seconds. */
   requestTimeoutMs?: number
+  /** Where each step of a sign-in is recorded for the live diagnosis; optional. */
+  diagnostics?: DiagnosticsRecorder
 }
 
 /**
@@ -232,6 +235,26 @@ export class ChatGptConnectFlow {
       )
     }
 
+    const note = this.deps.diagnostics
+    note?.record('connect', 'info', 'Sign-in started')
+    try {
+      return await this.attempt(userId, openBrowser)
+    } catch (error) {
+      note?.record(
+        'connect',
+        'error',
+        error instanceof Error ? error.message : 'Sign-in failed',
+        { error: error instanceof Error ? error.name : typeof error },
+      )
+      throw error
+    }
+  }
+
+  private async attempt(
+    userId: string,
+    openBrowser: OpenBrowser,
+  ): Promise<ChatGptConnectionStatus> {
+    const note = this.deps.diagnostics
     const config = await this.deps.discover(this.fetchImpl)
     // Reuse the durable per-installation client ID when there is one.
     // Dynamic registration issues it once; re-registering would invalidate
@@ -254,7 +277,26 @@ export class ChatGptConnectFlow {
       // unarmed.
       const pending = listener.awaitCallback(request.state)
       await openBrowser(request.url)
+      note?.record(
+        'browser',
+        'ok',
+        'Asked the system to open the sign-in page',
+        {
+          newClient: existingClientId === undefined,
+        },
+      )
       const { code, clientId } = await pending
+      note?.record(
+        'callback',
+        'ok',
+        'Browser returned to the app with a code',
+        {
+          sameClient:
+            existingClientId === undefined
+              ? null
+              : clientId === existingClientId,
+        },
+      )
 
       const { accountLabel, ...credentials } = await this.deps.exchange({
         config,
@@ -265,8 +307,24 @@ export class ChatGptConnectFlow {
         nonce: request.nonce,
         fetchImpl: this.fetchImpl,
       })
+      note?.record(
+        'exchange',
+        credentials.sharing ? 'ok' : 'error',
+        credentials.sharing
+          ? 'Tokens received and identity verified; plan usage granted'
+          : 'Tokens received and identity verified, but plan usage was NOT granted',
+        {
+          scopes: credentials.scopes,
+          expiresInSeconds: Math.round(
+            (credentials.expiresAt.getTime() - Date.now()) / 1000,
+          ),
+          refreshable: credentials.refreshToken !== null,
+          accountLabelPresent: accountLabel !== null,
+        },
+      )
       await this.deps.store.save(userId, clientId, credentials, accountLabel)
       await this.grantConsent(userId)
+      note?.record('connect', 'ok', 'Connection saved')
       return await this.deps.store.status(userId)
     } catch (error) {
       // "You declined" is not "something failed", and neither is "nobody ever

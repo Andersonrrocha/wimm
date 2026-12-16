@@ -12,6 +12,7 @@ import {
 } from './chatgpt-connect-flow'
 import { ChatGptConnectionStore } from './chatgpt-connection.store'
 import { ChatGptController } from './chatgpt.controller'
+import { ChatGptDiagnostics } from './chatgpt-diagnostics'
 import { ChatGptOAuthProvider } from './chatgpt-oauth-provider'
 import { discoverOidcConfig } from './chatgpt-oidc'
 import { ChatGptRefreshService } from './chatgpt-refresh.service'
@@ -86,6 +87,9 @@ import { exchangeCode, verifyIdentity } from './chatgpt-token-exchange'
   imports: [AiModule],
   controllers: [ChatGptController],
   providers: [
+    // One trail for the whole flow; every outbound call goes through its
+    // `wrapFetch`, so the shape of each OpenAI response is recorded.
+    { provide: ChatGptDiagnostics, useFactory: () => new ChatGptDiagnostics() },
     {
       provide: ChatGptConnectionStore,
       useFactory: (prisma: PrismaService, config: ConfigService) =>
@@ -97,29 +101,34 @@ import { exchangeCode, verifyIdentity } from './chatgpt-token-exchange'
     },
     {
       provide: ChatGptRefreshService,
-      useFactory: (store: ChatGptConnectionStore) =>
+      useFactory: (
+        store: ChatGptConnectionStore,
+        diagnostics: ChatGptDiagnostics,
+      ) =>
         new ChatGptRefreshService({
           store,
           discover: discoverOidcConfig,
           // Looked up per call rather than captured, so the global the
           // process actually has at that moment is the one used.
-          fetchImpl: (input, init) => fetch(input, init),
+          fetchImpl: diagnostics.wrapFetch((input, init) => fetch(input, init)),
           verifyIdentity,
         }),
-      inject: [ChatGptConnectionStore],
+      inject: [ChatGptConnectionStore, ChatGptDiagnostics],
     },
     {
       provide: ChatGptOAuthProvider,
       useFactory: (
         refresh: ChatGptRefreshService,
         store: ChatGptConnectionStore,
+        diagnostics: ChatGptDiagnostics,
       ) =>
         new ChatGptOAuthProvider({
           refresh,
           store,
-          fetchImpl: (input, init) => fetch(input, init),
+          fetchImpl: diagnostics.wrapFetch((input, init) => fetch(input, init)),
+          diagnostics,
         }),
-      inject: [ChatGptRefreshService, ChatGptConnectionStore],
+      inject: [ChatGptRefreshService, ChatGptConnectionStore, ChatGptDiagnostics],
     },
     {
       provide: ChatGptConnectFlow,
@@ -127,6 +136,7 @@ import { exchangeCode, verifyIdentity } from './chatgpt-token-exchange'
         store: ChatGptConnectionStore,
         prisma: PrismaService,
         openBrowser: OpenBrowser | null | undefined,
+        diagnostics: ChatGptDiagnostics,
       ) =>
         new ChatGptConnectFlow({
           store,
@@ -137,13 +147,18 @@ import { exchangeCode, verifyIdentity } from './chatgpt-token-exchange'
           exchange: exchangeCode,
           // Absent when nothing published the token (see this module's doc
           // comment); `connect` refuses rather than guessing.
-          openBrowser: openBrowser ?? null,
-          fetchImpl: (input, init) => fetch(input, init),
+          openBrowser:
+            openBrowser === null || openBrowser === undefined
+              ? null
+              : recordBrowserFailure(openBrowser, diagnostics),
+          fetchImpl: diagnostics.wrapFetch((input, init) => fetch(input, init)),
+          diagnostics,
         }),
       inject: [
         ChatGptConnectionStore,
         PrismaService,
         CHATGPT_OPEN_BROWSER,
+        ChatGptDiagnostics,
       ],
     },
   ],
@@ -166,5 +181,27 @@ export class LocalOnlyAiModule implements OnModuleInit {
    */
   onModuleInit(): void {
     this.registry.register(this.chatgpt)
+  }
+}
+
+/**
+ * The opener as given, plus a record when it fails: whether the system
+ * actually opened a browser is one of blocker 3's open questions, and a
+ * rejected `shell.openExternal` otherwise surfaces only as a generic
+ * connect failure.
+ */
+function recordBrowserFailure(
+  openBrowser: OpenBrowser,
+  diagnostics: ChatGptDiagnostics,
+): OpenBrowser {
+  return async (url) => {
+    try {
+      await openBrowser(url)
+    } catch (error) {
+      diagnostics.record('browser', 'error', 'The system could not open a browser', {
+        error: error instanceof Error ? error.name : typeof error,
+      })
+      throw error
+    }
   }
 }
