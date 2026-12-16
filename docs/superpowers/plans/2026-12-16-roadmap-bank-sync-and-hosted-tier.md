@@ -115,6 +115,38 @@ credit card), Sicredi (credit card), Banrisul (credit card).
    stored; reports and the payment-month view are unchanged. See the findings below.
 5. **Hosted tier.** Login package build, server-side per-user feature flags,
    invite-only registration, ChatGPT plan usage on the VPS (decision 3).
+   *Done 2026-12-16, except ChatGPT on the VPS:*
+   - **Registration:** `REGISTRATION_MODE=open|invite|closed` (older
+     `ALLOW_REGISTRATION=false` still means closed). `GET /auth/registration` tells
+     the register screen which form to show. Invites are single-use, expire, store
+     only a sha256 of the code, and may grant flags; spending one is a guarded
+     update inside the user-creation transaction.
+   - **Feature flags:** `UserFeatureFlag` rows, returned as `User.featureFlags`.
+     The first flag is `SERVER_AI` (AI with the server's own Anthropic key): the
+     server refuses `aiCategorizationMode=SERVER` without it and the key resolver
+     never spends the server key on a user without it; the settings screen hides
+     the option. A local profile never has flags.
+   - **Operator CLI** (inside the API container on the VPS):
+     `pnpm run admin invite create --flags=SERVER_AI --note=… [--days=14]`,
+     `invite list|revoke`, `flags list|grant|revoke --email=… --flag=…`.
+   - **Login package:** `WIMM_API_URL=https://…/api pnpm --filter @wimm/desktop
+     run package:hosted`. Same code, `WIMM_EDITION=hosted` at build time: never
+     opens a local profile (no profile/backup bridges), `connect-src` widened to the
+     server's origin only, no auto-update (the public feed carries the local
+     package), app id `com.wimm.desktop.hosted` ("Wimm Hosted", installs beside the
+     public app), output in `release-hosted/`, `--publish never`.
+   - Verified: invite-only registration, flags and the CLI against PostgreSQL and
+     SQLite; the hosted renderer build in Chromium with its real CSP (wrong code
+     refused, valid code registers and grants `SERVER_AI`). Not verified: the
+     packaged Electron app itself -- the Electron binary cannot be downloaded in
+     the cloud session.
+   - **ChatGPT plan usage on the VPS is not built.** The sign-in redirect goes to a
+     loopback listener on the machine running the API, which on a VPS is not the
+     user's machine; the hosted flow needs the desktop to run the sign-in locally
+     and hand the tokens to the server. That is new design, on top of a flow that
+     has never run against the real OpenAI (release blocker 3) -- left for the
+     owner's AI session, as he asked. `verify-ai-hosted-composition.ts` stays until
+     then.
 
 Release blocker 3 (live OpenAI run) stays with the owner's next AI session.
 
