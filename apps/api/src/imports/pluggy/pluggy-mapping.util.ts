@@ -41,8 +41,59 @@ export function utcNoonOfDate(iso: string): Date | null {
   return Number.isNaN(d.getTime()) ? null : d
 }
 
-function dateOnly(iso: string): string {
+export function dateOnly(iso: string): string {
   return iso.slice(0, 10)
+}
+
+/** Amount in the account currency, rounded to cents; null for a foreign row Pluggy did not convert. */
+export function accountCurrencyAmount(
+  t: PluggyTransaction,
+  accountCurrencyCode: string,
+): number | null {
+  let amount: number
+  if (t.currencyCode && t.currencyCode !== accountCurrencyCode) {
+    if (t.amountInAccountCurrency == null) return null
+    amount = Math.abs(t.amountInAccountCurrency)
+  } else {
+    amount = Math.abs(t.amount)
+  }
+  return Math.round(amount * 100) / 100
+}
+
+export function foreignAmountMissingWarning(
+  t: PluggyTransaction,
+  accountCurrencyCode: string,
+  description: string,
+): ImportParserWarning {
+  return {
+    code: 'pluggy_foreign_amount_missing',
+    message:
+      `A ${t.currencyCode} transaction came without its amount in ${accountCurrencyCode} and was skipped. ` +
+      'Add it by hand from the statement.',
+    rawLine: `${dateOnly(t.date)} ${description}`,
+    severity: 'warning',
+  }
+}
+
+/** Installment n/m from card metadata, when it describes a real plan (2..99 installments). */
+export function cardInstallment(
+  meta: PluggyTransaction['creditCardMetadata'],
+): { installmentCurrent: number; installmentTotal: number } | null {
+  const current = meta?.installmentNumber
+  const total = meta?.totalInstallments
+  if (
+    current != null &&
+    total != null &&
+    Number.isInteger(current) &&
+    Number.isInteger(total) &&
+    total > 1 &&
+    total <= 99 &&
+    current >= 1 &&
+    current <= total
+  ) {
+    return { installmentCurrent: current, installmentTotal: total }
+  }
+  return null
 }
 
 export function mapPluggyTransactions(input: PluggyMappingInput): {
@@ -80,24 +131,11 @@ export function mapPluggyTransactions(input: PluggyMappingInput): {
       continue
     }
 
-    let amount: number
-    if (t.currencyCode && t.currencyCode !== input.accountCurrencyCode) {
-      if (t.amountInAccountCurrency == null) {
-        warnings.push({
-          code: 'pluggy_foreign_amount_missing',
-          message:
-            `A ${t.currencyCode} transaction came without its amount in ${input.accountCurrencyCode} and was skipped. ` +
-            'Add it by hand from the statement.',
-          rawLine: `${dateOnly(t.date)} ${description}`,
-          severity: 'warning',
-        })
-        continue
-      }
-      amount = Math.abs(t.amountInAccountCurrency)
-    } else {
-      amount = Math.abs(t.amount)
+    const amount = accountCurrencyAmount(t, input.accountCurrencyCode)
+    if (amount === null) {
+      warnings.push(foreignAmountMissingWarning(t, input.accountCurrencyCode, description))
+      continue
     }
-    amount = Math.round(amount * 100) / 100
     if (amount < 0.01) continue
 
     const row: PluggyImportRow = {
@@ -109,21 +147,8 @@ export function mapPluggyTransactions(input: PluggyMappingInput): {
 
     if (isCard) {
       const meta = t.creditCardMetadata
-      const current = meta?.installmentNumber
-      const total = meta?.totalInstallments
-      if (
-        current != null &&
-        total != null &&
-        Number.isInteger(current) &&
-        Number.isInteger(total) &&
-        total > 1 &&
-        total <= 99 &&
-        current >= 1 &&
-        current <= total
-      ) {
-        row.installmentCurrent = current
-        row.installmentTotal = total
-      }
+      const installment = cardInstallment(meta)
+      if (installment) Object.assign(row, installment)
       if (meta?.billId) {
         const bill = billsById.get(meta.billId)
         if (bill) {
