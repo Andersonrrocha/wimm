@@ -105,8 +105,14 @@ credit card), Sicredi (credit card), Banrisul (credit card).
    account synced, a second sync found nothing new, and the card payments paired
    with the checking debits as `MATCHING_LEGS` suggestions. Open: pending card rows
    are not imported (see findings); two genuinely identical rows on the same day
-   share a fingerprint and the second is skipped (same as file imports); no Nubank
-   PJ item was available to test.
+   share a fingerprint and the second is skipped (same as file imports).
+   **Nubank PJ is out of scope (owner, 2026-12-16):** that account only receives money
+   from abroad, which is then moved to PF. No PJ item is connected, so the PF credit
+   coming from PJ is plain income, with no transfer leg to pair it with.
+
+   *Open card bills (added 2026-12-16):* `GET /imports/pluggy/open-bills` and a
+   Dashboard panel show each linked card's running bill, computed live and never
+   stored; reports and the payment-month view are unchanged. See the findings below.
 5. **Hosted tier.** Login package build, server-side per-user feature flags,
    invite-only registration, ChatGPT plan usage on the VPS (decision 3).
 
@@ -273,3 +279,38 @@ it left for later (an `info` warning in the preview).
   `MATCHING_LEGS` transfer suggestion pairs them with the checking-account debit.
 - Each sync is an `ImportBatch` with format `PLUGGY`, previewed first and
   deduplicated by fingerprint like a file import.
+
+## Open card bills — findings (2026-12-16)
+
+Real API, three cards (Mercado Pago, Nubank, Banrisul). Structural only.
+
+- **`billForecastDate` is `YYYY-MM`, the closing month of the bill a row is
+  expected on.** On posted rows it equals the closing month of the row's
+  `billId` bill in every Nubank and Banrisul row (98/98, 612/612) and 6/7 for
+  Mercado Pago. Every pending row carries it.
+- **Pending rows span several bills.** Besides purchases since the last
+  closing, they include the pre-posted installments of every running plan,
+  dated on future closings up to nine months ahead (Banrisul). So the open bill
+  is "rows whose forecast month is the next closing month", not "rows since
+  the last closing".
+- **Grouping by bill beats a date window.** Recomputing closed bills from a date
+  window (previous closing, closing] was off by up to ~2% because installments
+  are dated outside their cycle; grouping by bill was exact.
+- **Estimated dates.** Next closing and due = last closed bill + one month.
+  Checked against the last three closed bills of each card: due exact
+  everywhere, closing exact for Nubank and off by ±1 day on two Banrisul bills
+  (its closing day moves between the 4th and 5th).
+- **Manual check: running total vs. the closed bill's `totalAmount`.** Each of
+  the last three closed bills was fed back to the computation as if still open
+  (its rows marked pending, the bill before it as the last closed one):
+  - Nubank: 0.000% on all three.
+  - Banrisul: 0.000% on the latest; 0.44% and 7.9% on the two before, the same
+    residual the step 4 findings already saw between those bills and their
+    itemised rows (the data, not the computation).
+  - Mercado Pago: only one closed bill was returned, so there was nothing to
+    recompute; its open bill reads normally.
+- Card-side bill payments (`PAGAMENTO_FATURA` / `Credit card payment`) are
+  excluded; refunds and cashback are subtracted.
+- Without any closed bill from the bank, the dates fall back to the card's
+  configured closing/due days, and rows without a forecast fall back to the
+  date window.
