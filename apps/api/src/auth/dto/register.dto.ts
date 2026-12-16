@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer'
-import { IsEmail, IsString, Matches } from 'class-validator'
+import { IsEmail, IsOptional, IsString, Length, Matches } from 'class-validator'
 
 /**
  * Display-style name: letters (any script / accents), digits, spaces,
@@ -34,4 +34,10 @@ export class RegisterDto {
       'Password must be 8–128 characters and include upper and lower case letters, a number, and a symbol',
   })
   password!: string
+
+  /** Single-use code from the server's operator; required when registration is invite-only. */
+  @IsOptional()
+  @IsString()
+  @Length(4, 64)
+  inviteCode?: string
 }

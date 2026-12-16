@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
-import { AiCategorizationMode } from '@wimm/shared'
+import { AiCategorizationMode, FeatureFlag } from '@wimm/shared'
 import { PrismaService } from '../prisma/prisma.service'
 import { AiKeyCrypto } from './ai-key-crypto'
 
@@ -24,14 +24,18 @@ export class AiKeyResolverService {
       select: {
         aiCategorizationMode: true,
         aiApiKeyEncrypted: true,
+        featureFlags: {
+          where: { flag: FeatureFlag.SERVER_AI },
+          select: { id: true },
+        },
       },
     })
     if (!user) return null
 
-    // TODO(paywall): SERVER mode requires
-    //   subscriptionStatus === 'ACTIVE' && plan in (MONTHLY|ANNUAL|LIFETIME)
-    // when the paywall sprint lands. BYOK stays free as the privacy escape.
+    // The server's key is spent only on users the operator granted SERVER_AI
+    // (admin CLI or invite); BYOK stays open to everyone.
     if (user.aiCategorizationMode === AiCategorizationMode.SERVER) {
+      if (user.featureFlags.length === 0) return null
       const serverKey = this.config.get<string>('ANTHROPIC_API_KEY')
       return serverKey ?? null
     }

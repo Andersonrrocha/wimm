@@ -1,6 +1,7 @@
-import { Injectable, NotFoundException } from '@nestjs/common'
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common'
 import { Prisma } from '@prisma/client'
-import { AiByokSource, AiCategorizationMode, ChartDateMode } from '@wimm/shared'
+import { AiByokSource, AiCategorizationMode, ChartDateMode, FeatureFlag } from '@wimm/shared'
+import { toFeatureFlags } from '../access/access'
 import { AiKeyCrypto } from '../ai/ai-key-crypto'
 import { PrismaService } from '../prisma/prisma.service'
 import type { UpdateMeDto } from './dto/update-me.dto'
@@ -29,6 +30,7 @@ export class UsersService {
         aiCategorizationMode: true,
         aiByokSource: true,
         aiApiKeyEncrypted: true,
+        featureFlags: { select: { flag: true } },
         createdAt: true,
         updatedAt: true,
       },
@@ -49,9 +51,10 @@ export class UsersService {
     // already using the ChatGPT plan. The remedy for this user is to paste
     // the key again, which is exactly what the "no key" branch of the
     // settings UI offers -- see `AiKeyCrypto.canDecrypt` for the full note.
-    const { aiApiKeyEncrypted, ...rest } = user
+    const { aiApiKeyEncrypted, featureFlags, ...rest } = user
     return {
       ...rest,
+      featureFlags: toFeatureFlags(featureFlags.map((f) => f.flag)),
       hasAiApiKey:
         aiApiKeyEncrypted !== null && this.aiKeyCrypto.canDecrypt(aiApiKeyEncrypted),
     }
@@ -64,6 +67,14 @@ export class UsersService {
     }
     if (dto.chartDateMode !== undefined) {
       data.chartDateMode = dto.chartDateMode as ChartDateMode
+    }
+    if (dto.aiCategorizationMode === AiCategorizationMode.SERVER) {
+      // The server's own key is a hosted extra the operator grants.
+      const granted = await this.prisma.userFeatureFlag.findUnique({
+        where: { userId_flag: { userId, flag: FeatureFlag.SERVER_AI } },
+        select: { id: true },
+      })
+      if (!granted) throw new ForbiddenException('FEATURE_NOT_ENABLED')
     }
     if (dto.aiCategorizationMode !== undefined) {
       data.aiCategorizationMode =

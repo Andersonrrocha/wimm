@@ -1,5 +1,6 @@
 import type {
   AiByokSource,
+  FeatureFlag,
   AiCategorizationMode,
   CategorizationMatchType,
   CategoryType,
@@ -41,6 +42,18 @@ export interface RegisterRequest {
   username: string
   email: string
   password: string
+  /** Required when the server's registration mode is `invite`. */
+  inviteCode?: string
+}
+
+/**
+ * How a server accepts new accounts: `open` to anyone, `invite` with a
+ * single-use code from the operator, `closed` to no one.
+ */
+export type RegistrationMode = 'open' | 'invite' | 'closed'
+
+export interface RegistrationInfoResponse {
+  mode: RegistrationMode
 }
 
 // User
@@ -66,6 +79,12 @@ export interface User {
    * without asking.
    */
   aiByokSource: AiByokSource | null
+  /**
+   * Hosted extras the server's operator granted this user. Enforced by the
+   * server; read here only to hide what the user cannot use. Always empty on
+   * a local profile.
+   */
+  featureFlags: FeatureFlag[]
   /**
    * True when a BYOK Anthropic key is stored **and still decrypts** under the
    * server's current encryption secret (the value itself never leaves the

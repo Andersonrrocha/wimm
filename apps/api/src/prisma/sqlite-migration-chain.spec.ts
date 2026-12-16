@@ -31,6 +31,8 @@ const ALL_TABLES = [
   'ChatGptConnection',
   'PluggyItem',
   'PluggyAccount',
+  'UserFeatureFlag',
+  'Invite',
 ]
 
 /**

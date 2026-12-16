@@ -58,6 +58,8 @@ model User {
   chatGptConnection    ChatGptConnection?
   pluggyItems          PluggyItem[]
   pluggyAccounts       PluggyAccount[]
+  featureFlags         UserFeatureFlag[]
+  inviteUsed           Invite?
 }
 
 model Source {
@@ -401,4 +403,34 @@ model PluggyAccount {
   @@unique([userId, accountId])
   @@index([userId])
   @@index([pluggyItemId])
+}
+
+/// Hosted extras granted to one user by the server's operator (admin CLI or
+/// an invite). The server decides; the client only reads them to hide what
+/// the user cannot use. A local profile never has any.
+model UserFeatureFlag {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// FeatureFlag in @wimm/shared (CHECK constraint).
+  flag      String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, flag])
+}
+
+/// Single-use registration invite for an invite-only server. Only the
+/// sha256 of the code is stored; the code itself is shown once, by the CLI.
+model Invite {
+  id           String    @id @default(uuid())
+  codeHash     String    @unique
+  /// Operator's note (who it is for). Never shown to the invitee.
+  note         String?
+  /// Space-separated FeatureFlag values granted on registration.
+  flags        String    @default("")
+  expiresAt    DateTime
+  usedAt       DateTime?
+  usedByUserId String?   @unique
+  usedBy       User?     @relation(fields: [usedByUserId], references: [id], onDelete: SetNull)
+  createdAt    DateTime  @default(now())
 }

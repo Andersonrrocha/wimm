@@ -60,6 +60,16 @@ export const AiByokSource = {
 } as const
 export type AiByokSource = (typeof AiByokSource)[keyof typeof AiByokSource]
 
+/**
+ * Hosted extras a server operator grants per user (admin CLI or invite).
+ * Enforced by the server; clients only read them to hide what is unusable.
+ * - SERVER_AI: AI categorization with the server's own Anthropic key.
+ */
+export const FeatureFlag = {
+  SERVER_AI: 'SERVER_AI',
+} as const
+export type FeatureFlag = (typeof FeatureFlag)[keyof typeof FeatureFlag]
+
 export const SourceType = {
   BANK_ACCOUNT: 'BANK_ACCOUNT',
   CREDIT_CARD: 'CREDIT_CARD',

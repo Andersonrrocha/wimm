@@ -1,4 +1,6 @@
-import { Body, Controller, ForbiddenException, Post } from '@nestjs/common'
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Post } from '@nestjs/common'
+import type { RegistrationInfoResponse, RegistrationMode } from '@wimm/shared'
+import { resolveRegistrationMode } from '../access/access'
 import { ConfigService } from '@nestjs/config'
 import { Throttle } from '@nestjs/throttler'
 import { Public } from '../common/decorators/public.decorator'
@@ -19,10 +21,28 @@ export class AuthController {
   @Throttle({ default: { ttl: 3_600_000, limit: 5 } })
   @Post('register')
   register(@Body() dto: RegisterDto) {
-    if (this.config.get<string>('ALLOW_REGISTRATION') === 'false') {
+    const mode = this.registrationMode()
+    if (mode === 'closed') {
       throw new ForbiddenException('REGISTRATION_DISABLED')
     }
-    return this.authService.register(dto)
+    if (mode === 'invite' && !dto.inviteCode) {
+      throw new BadRequestException('INVITE_REQUIRED')
+    }
+    return this.authService.register(dto, { requireInvite: mode === 'invite' })
+  }
+
+  /** Lets the register screen show the invite field only where it is needed. */
+  @Public()
+  @Get('registration')
+  registration(): RegistrationInfoResponse {
+    return { mode: this.registrationMode() }
+  }
+
+  private registrationMode(): RegistrationMode {
+    return resolveRegistrationMode({
+      REGISTRATION_MODE: this.config.get<string>('REGISTRATION_MODE'),
+      ALLOW_REGISTRATION: this.config.get<string>('ALLOW_REGISTRATION'),
+    })
   }
 
   // Anti brute-force: 10 attempts per 15 min per IP, then 429.

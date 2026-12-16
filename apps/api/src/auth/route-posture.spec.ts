@@ -64,6 +64,7 @@ interface ExpressRouteLayer {
 const PUBLIC_ROUTES = new Set<string>([
   'GET /api/health',
   'POST /api/auth/register',
+  'GET /api/auth/registration',
   'POST /api/auth/login',
   'POST /api/auth/refresh',
 ])

@@ -1,8 +1,8 @@
 import { CHECK_CONSTRAINTS, checkConstraintNames } from './check-constraints'
 
 describe('CHECK constraint definitions', () => {
-  it('declares exactly 20', () => {
-    expect(CHECK_CONSTRAINTS).toHaveLength(20)
+  it('declares exactly 21', () => {
+    expect(CHECK_CONSTRAINTS).toHaveLength(21)
   })
 
   // Nullable is the exception, not the default: a CHECK that permits NULL on
@@ -19,7 +19,7 @@ describe('CHECK constraint definitions', () => {
   it('exposes names sorted and unique', () => {
     const names = checkConstraintNames()
     expect(names).toEqual([...new Set(names)].sort())
-    expect(names).toHaveLength(20)
+    expect(names).toHaveLength(21)
   })
 
   // Value correctness (table, column, values, nullable) is NOT checked here

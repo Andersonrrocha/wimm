@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   ConflictException,
   Injectable,
   UnauthorizedException,
@@ -17,6 +18,7 @@ import {
   SubscriptionStatus,
   type User,
 } from '@wimm/shared'
+import { hashInviteCode, toFeatureFlags } from '../access/access'
 import { AiKeyCrypto } from '../ai/ai-key-crypto'
 import { DefaultCategoriesService } from '../categories/default-categories.service'
 import { PrismaService } from '../prisma/prisma.service'
@@ -58,7 +60,10 @@ export class AuthService {
     private readonly aiKeyCrypto: AiKeyCrypto,
   ) {}
 
-  async register(dto: RegisterDto): Promise<AuthResponseBody> {
+  async register(
+    dto: RegisterDto,
+    options: { requireInvite?: boolean } = {},
+  ): Promise<AuthResponseBody> {
     const email = dto.email.toLowerCase()
     const username = dto.username.toLowerCase()
 
@@ -74,17 +79,47 @@ export class AuthService {
     }
 
     const passwordHash = await bcrypt.hash(dto.password, 12)
-    const user = await this.prisma.user.create({
-      data: {
-        email,
-        username,
-        passwordHash,
-      },
+
+    const userId = options.requireInvite
+      ? await this.registerWithInvite(dto.inviteCode ?? '', { email, username, passwordHash })
+      : (await this.prisma.user.create({ data: { email, username, passwordHash } })).id
+
+    await this.defaultCategories.ensureForUser(userId)
+
+    return this.issueTokensForUser(userId)
+  }
+
+  /**
+   * Creates the user and spends the invite in one transaction: the invite is
+   * claimed with a guarded update (`usedAt: null`), so two registrations
+   * racing on one code cannot both succeed. Its flags are granted with it.
+   */
+  private async registerWithInvite(
+    code: string,
+    data: { email: string; username: string; passwordHash: string },
+  ): Promise<string> {
+    const now = new Date()
+    return this.prisma.$transaction(async (tx) => {
+      const invite = await tx.invite.findUnique({ where: { codeHash: hashInviteCode(code) } })
+      if (!invite || invite.usedAt !== null || invite.expiresAt <= now) {
+        throw new ForbiddenException('INVITE_INVALID')
+      }
+      const user = await tx.user.create({ data })
+      const claimed = await tx.invite.updateMany({
+        where: { id: invite.id, usedAt: null },
+        data: { usedAt: now, usedByUserId: user.id },
+      })
+      if (claimed.count !== 1) {
+        throw new ForbiddenException('INVITE_INVALID')
+      }
+      const flags = toFeatureFlags(invite.flags.split(' '))
+      if (flags.length > 0) {
+        await tx.userFeatureFlag.createMany({
+          data: flags.map((flag) => ({ userId: user.id, flag })),
+        })
+      }
+      return user.id
     })
-
-    await this.defaultCategories.ensureForUser(user.id)
-
-    return this.issueTokensForUser(user.id)
   }
 
   async login(dto: LoginDto): Promise<AuthResponseBody> {
@@ -151,6 +186,7 @@ export class AuthService {
         aiCategorizationMode: true,
         aiByokSource: true,
         aiApiKeyEncrypted: true,
+        featureFlags: { select: { flag: true } },
         updatedAt: true,
       },
     })
@@ -201,6 +237,7 @@ export class AuthService {
           row.aiByokSource === null
             ? null
             : parseEnum(AiByokSource, row.aiByokSource, 'aiByokSource'),
+        featureFlags: toFeatureFlags(row.featureFlags.map((f) => f.flag)),
         // Usable, not merely present -- the identical expression
         // `UsersService.findByIdOrThrow` uses, deliberately, so the two
         // payloads cannot answer the same field differently. See
