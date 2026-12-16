@@ -29,6 +29,8 @@ const ALL_TABLES = [
   'Transaction',
   'RefreshToken',
   'ChatGptConnection',
+  'PluggyItem',
+  'PluggyAccount',
 ]
 
 /**

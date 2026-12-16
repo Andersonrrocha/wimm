@@ -63,6 +63,12 @@ export class CommitImportRowDto {
   @Min(1)
   @Max(99)
   installmentTotal?: number
+
+  /** Bank sync: this row's own card bill. Overrides the import's `statementBilling`. */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ImportStatementBillingDto)
+  statementBilling?: ImportStatementBillingDto
 }
 
 export class CommitImportDto {

@@ -5,10 +5,22 @@ import { CategorizationRulesModule } from '../categorization-rules/categorizatio
 import { CsvSourceMappingService } from './csv-source-mapping.service'
 import { ImportsController } from './imports.controller'
 import { ImportsService } from './imports.service'
+import type { FetchLike } from './pluggy/pluggy-client'
+import { PluggySyncController } from './pluggy/pluggy-sync.controller'
+import { PLUGGY_FETCH, PluggySyncService } from './pluggy/pluggy-sync.service'
 
 @Module({
   imports: [CategorizationRulesModule, CategoriesModule, AiModule],
-  controllers: [ImportsController],
-  providers: [ImportsService, CsvSourceMappingService],
+  controllers: [ImportsController, PluggySyncController],
+  providers: [
+    ImportsService,
+    CsvSourceMappingService,
+    PluggySyncService,
+    {
+      provide: PLUGGY_FETCH,
+      // Looked up per call, so the global the process has at that moment is used.
+      useValue: ((input, init) => fetch(input, init)) satisfies FetchLike,
+    },
+  ],
 })
 export class ImportsModule {}

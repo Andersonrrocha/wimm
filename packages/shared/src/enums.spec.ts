@@ -67,6 +67,7 @@ describe('domain enums', () => {
       OFX: 'OFX',
       PDF_BANRISUL_CC: 'PDF_BANRISUL_CC',
       PDF_CRESOL_STATEMENT: 'PDF_CRESOL_STATEMENT',
+      PLUGGY: 'PLUGGY',
     })
     expect(ImportBatchStatus).toEqual({ COMPLETED: 'COMPLETED' })
   })

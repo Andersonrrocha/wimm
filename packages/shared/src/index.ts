@@ -319,6 +319,11 @@ export interface ImportPreviewRow {
   /** Banrisul-style installment when parsed (current/total). */
   installmentCurrent?: number
   installmentTotal?: number
+  /**
+   * Bank sync only: the card bill this row belongs to, when the bank says so.
+   * Overrides the batch-level `statementBilling` for this row.
+   */
+  statementBilling?: ImportStatementBilling
 }
 
 /**
@@ -357,6 +362,8 @@ export interface CommitImportRow {
   categoryId?: string
   installmentCurrent?: number
   installmentTotal?: number
+  /** Echo of `ImportPreviewRow.statementBilling` (bank sync); CREDIT_CARD sources only. */
+  statementBilling?: ImportStatementBilling
 }
 
 export interface CommitImportRequest {
@@ -372,6 +379,58 @@ export interface CommitImportResponse {
   importBatchId: string
   created: number
   skippedDuplicates: number
+}
+
+// Bank sync (Meu Pluggy)
+export type PluggyAccountType = 'BANK' | 'CREDIT'
+
+export interface PluggyAccountDto {
+  id: string
+  type: PluggyAccountType
+  name: string
+  currencyCode: string
+  /** The WIMM source this account imports into; null until the user links one. */
+  sourceId: string | null
+}
+
+export interface PluggyItemDto {
+  id: string
+  /** Pluggy's item id, as copied from the Meu Pluggy dashboard. */
+  itemId: string
+  connectorName: string | null
+  /** Last status Pluggy reported (`UPDATED`, `LOGIN_ERROR`, ...). */
+  status: string | null
+  /** Last error code Pluggy reported, if any. */
+  errorCode: string | null
+  /** The yearly Meu Pluggy authorization expired; the user must renew it there. */
+  authorizationExpired: boolean
+  checkedAt: string | null
+  accounts: PluggyAccountDto[]
+}
+
+export interface PluggyStatusResponse {
+  /** Credentials are stored and still decrypt. */
+  configured: boolean
+  items: PluggyItemDto[]
+}
+
+export interface SavePluggyCredentialsRequest {
+  clientId: string
+  clientSecret: string
+}
+
+export interface AddPluggyItemRequest {
+  itemId: string
+}
+
+export interface LinkPluggyAccountRequest {
+  sourceId: string | null
+}
+
+export interface PluggySyncPreviewRequest {
+  sourceId: string
+  /** yyyy-mm-dd; defaults to 90 days ago. */
+  dateFrom?: string
 }
 
 export interface ReportSummaryResponse {

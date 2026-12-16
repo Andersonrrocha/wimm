@@ -38,6 +38,12 @@ model User {
    * only matters when both exist.
    */
   aiByokSource         String?
+  /**
+   * Meu Pluggy credentials (`{clientId, clientSecret}` as JSON), encrypted like
+   * `aiApiKeyEncrypted` (AES-256-GCM, base64). NULL when not configured; never
+   * returned by the API.
+   */
+  pluggyCredentialsEncrypted String?
   createdAt            DateTime              @default(now())
   updatedAt            DateTime              @updatedAt
   refreshTokens        RefreshToken[]
@@ -50,6 +56,8 @@ model User {
   installmentPlans     InstallmentPlan[]
   transfers            Transfer[]
   chatGptConnection    ChatGptConnection?
+  pluggyItems          PluggyItem[]
+  pluggyAccounts       PluggyAccount[]
 }
 
 model Source {
@@ -71,6 +79,7 @@ model Source {
   csvMapping         CsvSourceMapping?
   transfersOut       Transfer[]      @relation("TransferFrom")
   transfersIn        Transfer[]      @relation("TransferTo")
+  pluggyAccount      PluggyAccount?
 
   @@unique([userId, name])
   @@index([userId])
@@ -348,4 +357,48 @@ model ChatGptConnection {
   accountLabel     String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
+}
+
+/// A Meu Pluggy connection (one bank in one context) the user copied from the
+/// Meu Pluggy dashboard. `status` / `errorCode` are the last values Pluggy
+/// reported, kept so an expired authorization stays visible between syncs.
+model PluggyItem {
+  id            String          @id @default(uuid())
+  userId        String
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Pluggy's item id.
+  itemId        String
+  connectorName String?
+  status        String?
+  errorCode     String?
+  checkedAt     DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  accounts      PluggyAccount[]
+
+  @@unique([userId, itemId])
+  @@index([userId])
+}
+
+/// One account of a Pluggy item, and the WIMM source its transactions import into.
+model PluggyAccount {
+  id           String     @id @default(uuid())
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pluggyItemId String
+  pluggyItem   PluggyItem @relation(fields: [pluggyItemId], references: [id], onDelete: Cascade)
+  /// Pluggy's account id.
+  accountId    String
+  /// Pluggy account type: BANK | CREDIT.
+  type         String
+  name         String
+  currencyCode String
+  sourceId     String?    @unique
+  source       Source?    @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([userId, accountId])
+  @@index([userId])
+  @@index([pluggyItemId])
 }

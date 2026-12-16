@@ -108,6 +108,8 @@ export const ImportBatchFormat = {
   OFX: 'OFX',
   PDF_BANRISUL_CC: 'PDF_BANRISUL_CC',
   PDF_CRESOL_STATEMENT: 'PDF_CRESOL_STATEMENT',
+  /** Synced from Meu Pluggy, not from a file. */
+  PLUGGY: 'PLUGGY',
 } as const
 export type ImportBatchFormat =
   (typeof ImportBatchFormat)[keyof typeof ImportBatchFormat]

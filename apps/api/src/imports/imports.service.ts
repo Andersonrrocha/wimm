@@ -86,6 +86,51 @@ function toNormalized(row: ParsedLedgerRow): NormalizedLedgerRow {
   return base
 }
 
+/** Validates a statement billing snapshot and derives the row billing fields and the projection baseline. */
+function resolveStatementBilling(input: {
+  paymentDueDate: string
+  statementClosingDate?: string
+}): {
+  fields: { billingCycleMonth: number; billingCycleYear: number; expectedDueDate: Date }
+  baseline: ImportStatementBillingBaseline
+} {
+  const paymentDue = new Date(input.paymentDueDate)
+  if (Number.isNaN(paymentDue.getTime())) {
+    throw new BadRequestException('Invalid statement billing payment due date')
+  }
+  let statementClosing: Date | undefined
+  if (input.statementClosingDate) {
+    statementClosing = new Date(input.statementClosingDate)
+    if (Number.isNaN(statementClosing.getTime())) {
+      throw new BadRequestException('Invalid statement billing closing date')
+    }
+  }
+  const fields = billingFieldsFromStatementBilling({
+    paymentDueDate: paymentDue,
+    statementClosingDate: statementClosing,
+  })
+  return {
+    fields,
+    baseline: {
+      dueDate: fields.expectedDueDate,
+      ...(statementClosing !== undefined
+        ? {
+            closingDate: new Date(
+              Date.UTC(
+                statementClosing.getUTCFullYear(),
+                statementClosing.getUTCMonth(),
+                statementClosing.getUTCDate(),
+                12,
+                0,
+                0,
+              ),
+            ),
+          }
+        : {}),
+    },
+  }
+}
+
 @Injectable()
 export class ImportsService {
   private readonly logger = new Logger(ImportsService.name)
@@ -322,54 +367,10 @@ export class ImportsService {
         throw new BadRequestException('Invalid source')
       }
 
-      let batchBillingFromStatement: {
-        billingCycleMonth: number
-        billingCycleYear: number
-        expectedDueDate: Date
-      } | null = null
-      let importStatementBaseline: ImportStatementBillingBaseline | null = null
-
-      if (
-        sourceRow.type === SourceType.CREDIT_CARD &&
-        dto.statementBilling?.paymentDueDate
-      ) {
-        const paymentDue = new Date(dto.statementBilling.paymentDueDate)
-        if (Number.isNaN(paymentDue.getTime())) {
-          throw new BadRequestException(
-            'Invalid statement billing payment due date',
-          )
-        }
-        let statementClosing: Date | undefined
-        if (dto.statementBilling.statementClosingDate) {
-          statementClosing = new Date(dto.statementBilling.statementClosingDate)
-          if (Number.isNaN(statementClosing.getTime())) {
-            throw new BadRequestException(
-              'Invalid statement billing closing date',
-            )
-          }
-        }
-        batchBillingFromStatement = billingFieldsFromStatementBilling({
-          paymentDueDate: paymentDue,
-          statementClosingDate: statementClosing,
-        })
-        importStatementBaseline = {
-          dueDate: batchBillingFromStatement.expectedDueDate,
-          ...(statementClosing !== undefined
-            ? {
-                closingDate: new Date(
-                  Date.UTC(
-                    statementClosing.getUTCFullYear(),
-                    statementClosing.getUTCMonth(),
-                    statementClosing.getUTCDate(),
-                    12,
-                    0,
-                    0,
-                  ),
-                ),
-              }
-            : {}),
-        }
-      }
+      const batchStatement =
+        sourceRow.type === SourceType.CREDIT_CARD && dto.statementBilling
+          ? resolveStatementBilling(dto.statementBilling)
+          : null
 
       const batch = await tx.importBatch.create({
         data: {
@@ -434,17 +435,20 @@ export class ImportsService {
           }
         }
 
+        // A row's own bill (bank sync) wins over the statement's (file import).
+        const statement =
+          sourceRow.type === SourceType.CREDIT_CARD && row.statementBilling
+            ? resolveStatementBilling(row.statementBilling)
+            : batchStatement
+        const importStatementBaseline = statement?.baseline ?? null
+
         let billing: {
           billingCycleMonth: number | null
           billingCycleYear: number | null
           expectedDueDate: Date | null
         }
-        if (batchBillingFromStatement !== null) {
-          billing = {
-            billingCycleMonth: batchBillingFromStatement.billingCycleMonth,
-            billingCycleYear: batchBillingFromStatement.billingCycleYear,
-            expectedDueDate: batchBillingFromStatement.expectedDueDate,
-          }
+        if (statement !== null) {
+          billing = { ...statement.fields }
         } else {
           try {
             billing = resolveTransactionBillingFields(sourceRow, occurredAt)

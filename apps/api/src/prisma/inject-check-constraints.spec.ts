@@ -130,7 +130,7 @@ describe('injectCheckConstraints', () => {
     expect(checkCount).toBe(5)
   })
 
-  it('injects all 19 constraints when every table from schema.sqlite.prisma is present', () => {
+  it('injects all 20 constraints when every table from schema.sqlite.prisma is present', () => {
     // Hand-written rather than generated via `prisma migrate diff`: this fixture only
     // needs to be structurally accurate (11 CREATE TABLE blocks, real column names),
     // and hand-writing keeps the test fast, hermetic, and independent of the Prisma
@@ -225,8 +225,15 @@ CREATE TABLE "RefreshToken" (
     "userId" TEXT NOT NULL,
     "tokenHash" TEXT NOT NULL
 );
+
+-- CreateTable
+CREATE TABLE "PluggyAccount" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "userId" TEXT NOT NULL,
+    "type" TEXT NOT NULL
+);
 `
-    expect(CHECK_CONSTRAINTS).toHaveLength(19)
+    expect(CHECK_CONSTRAINTS).toHaveLength(20)
 
     const out = injectCheckConstraints(fullDdl)
 
@@ -248,12 +255,13 @@ CREATE TABLE "RefreshToken" (
       'Recurrence',
       'Transaction',
       'RefreshToken',
+      'PluggyAccount',
     ]) {
       expectTableConstraints(out, table)
     }
 
     const checkCount = (out.match(/CHECK \(/g) ?? []).length
-    expect(checkCount).toBe(19)
+    expect(checkCount).toBe(20)
   })
 })
 
