@@ -52,6 +52,8 @@ export type PluggyTransaction = {
   operationType?: string | null
   creditCardMetadata?: {
     billId?: string | null
+    /** `YYYY-MM`: the month of the closing of the bill the row is expected on. */
+    billForecastDate?: string | null
     installmentNumber?: number | null
     totalInstallments?: number | null
   } | null

@@ -433,6 +433,54 @@ export interface PluggySyncPreviewRequest {
   dateFrom?: string
 }
 
+/** One purchase (or refund) on a card bill that has not closed yet. */
+export interface OpenCardBillItem {
+  /** yyyy-mm-dd */
+  date: string
+  description: string
+  /** Absolute amount in the account currency, 2 decimals. */
+  amount: string
+  /** EXPENSE for a purchase, INCOME for a refund / cashback (subtracted from the total). */
+  kind: TransactionKind
+  installmentCurrent?: number
+  installmentTotal?: number
+}
+
+/**
+ * The running bill of a linked card, computed on request from the bank's
+ * pending rows. Provisional until the bill closes; never stored.
+ */
+export interface OpenCardBill {
+  sourceId: string
+  sourceName: string
+  connectorName: string | null
+  /** yyyy-mm-dd, estimated. */
+  closingDate: string
+  /** yyyy-mm-dd, estimated. */
+  dueDate: string
+  /** Where the dates come from: the bank's last closed bill, or the card's closing/due days. */
+  datesFrom: 'LAST_BILL' | 'SOURCE_SETTINGS'
+  /** Purchases minus refunds, 2 decimals (may be negative). */
+  total: string
+  items: OpenCardBillItem[]
+  warnings: ImportParserWarning[]
+}
+
+/** A linked card whose open bill could not be read. */
+export interface OpenCardBillError {
+  sourceId: string
+  sourceName: string
+  message: string
+  authorizationExpired: boolean
+}
+
+export interface OpenCardBillsResponse {
+  /** Meu Pluggy credentials are stored and usable. */
+  configured: boolean
+  bills: OpenCardBill[]
+  errors: OpenCardBillError[]
+}
+
 export interface ReportSummaryResponse {
   income: string
   expense: string

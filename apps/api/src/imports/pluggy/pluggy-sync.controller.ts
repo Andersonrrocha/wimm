@@ -31,6 +31,12 @@ export class PluggySyncController {
     return this.pluggy.status(user.sub)
   }
 
+  /** Running bills of the linked cards, read live and never stored. */
+  @Get('open-bills')
+  openBills(@CurrentUser() user: JwtPayload) {
+    return this.pluggy.openBills(user.sub)
+  }
+
   @Put('credentials')
   saveCredentials(
     @CurrentUser() user: JwtPayload,

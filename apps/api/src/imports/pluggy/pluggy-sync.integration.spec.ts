@@ -302,6 +302,37 @@ describe('PluggySyncService (SQLite, faked Pluggy HTTP)', () => {
     expect(preview.rows).toHaveLength(2)
   })
 
+  it('computes the open card bill live, without storing anything', async () => {
+    expect(await pluggy.openBills(USER)).toEqual({ configured: false, bills: [], errors: [] })
+    await connect()
+    const before = await prisma.transaction.count()
+
+    const { configured, bills, errors } = await pluggy.openBills(USER)
+    expect(configured).toBe(true)
+    expect(errors).toEqual([])
+    expect(bills).toHaveLength(1)
+    expect(bills[0]).toMatchObject({
+      sourceId: 'card',
+      sourceName: 'Card',
+      connectorName: 'Nubank',
+      datesFrom: 'LAST_BILL',
+      total: '12.00',
+      items: [expect.objectContaining({ description: 'Café', amount: '12.00' })],
+    })
+    expect(await prisma.transaction.count()).toBe(before)
+  })
+
+  it('reports an expired authorization per card instead of failing the request', async () => {
+    await connect()
+    state.itemStatus = 'LOGIN_ERROR'
+    state.itemError = 'USER_AUTHORIZATION_EXPIRED'
+    const { bills, errors } = await pluggy.openBills(USER)
+    expect(bills).toEqual([])
+    expect(errors).toEqual([
+      expect.objectContaining({ sourceId: 'card', authorizationExpired: true }),
+    ])
+  })
+
   it('needs a linked source', async () => {
     await pluggy.saveCredentials(USER, CREDS)
     await expect(pluggy.preview(USER, 'card')).rejects.toThrow('not linked')

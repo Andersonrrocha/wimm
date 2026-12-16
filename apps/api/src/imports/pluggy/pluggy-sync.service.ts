@@ -2,6 +2,7 @@ import {
   BadGatewayException,
   BadRequestException,
   ConflictException,
+  HttpException,
   Inject,
   Injectable,
   NotFoundException,
@@ -11,6 +12,7 @@ import {
   SourceType,
   type ImportParserWarning,
   type ImportPreviewResponse,
+  type OpenCardBillsResponse,
   type PluggyAccountType,
   type PluggyStatusResponse,
 } from '@wimm/shared'
@@ -27,6 +29,7 @@ import {
   type PluggyItem,
 } from './pluggy-client'
 import { mapPluggyTransactions } from './pluggy-mapping.util'
+import { computeOpenCardBill } from './open-card-bill.util'
 
 /** Injection token for the `fetch` the Pluggy client uses (a fake in tests). */
 export const PLUGGY_FETCH = Symbol('PLUGGY_FETCH')
@@ -35,6 +38,13 @@ export const PLUGGY_FETCH = Symbol('PLUGGY_FETCH')
 export const PLUGGY_AUTHORIZATION_EXPIRED = 'USER_AUTHORIZATION_EXPIRED'
 
 export const DEFAULT_SYNC_DAYS = 90
+
+/**
+ * How far back the open-bill read starts. Covers every purchase since the
+ * last closing (at most one cycle) with margin; pre-posted installments are
+ * dated on future closings, so they are after it anyway.
+ */
+export const OPEN_BILL_LOOKBACK_DAYS = 62
 
 const MAX_IMPORT_ROWS = 10_000
 
@@ -261,6 +271,98 @@ export class PluggySyncService {
       newCount: built.newCount,
       parserWarnings: [...warnings, ...mapped.warnings],
     }
+  }
+
+  /**
+   * The running bill of every card linked to a source, read live from
+   * Pluggy and never stored. A card whose connection fails (an expired
+   * authorization, Pluggy down) is reported in `errors` rather than failing
+   * the others; rejected credentials fail the whole request.
+   */
+  async openBills(userId: string, now: Date = new Date()): Promise<OpenCardBillsResponse> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { pluggyCredentialsEncrypted: true },
+    })
+    const stored = user?.pluggyCredentialsEncrypted ?? null
+    if (stored === null || !this.crypto.canDecrypt(stored)) {
+      return { configured: false, bills: [], errors: [] }
+    }
+
+    const cards = await this.prisma.pluggyAccount.findMany({
+      where: { userId, type: 'CREDIT', sourceId: { not: null } },
+      include: { pluggyItem: true, source: true },
+      orderBy: { createdAt: 'asc' },
+    })
+    const response: OpenCardBillsResponse = { configured: true, bills: [], errors: [] }
+    if (cards.length === 0) return response
+
+    const client = await this.clientFor(userId)
+    // Rejected credentials concern every card: fail the request, not each card.
+    await this.call(() => client.authenticate())
+    const itemChecks = new Map<string, Promise<Awaited<ReturnType<PluggySyncService['refreshItem']>>>>()
+    const from = isoDay(new Date(now.getTime() - OPEN_BILL_LOOKBACK_DAYS * 86_400_000))
+
+    for (const card of cards) {
+      const source = card.source!
+      const fail = (message: string, authorizationExpired: boolean) =>
+        response.errors.push({ sourceId: source.id, sourceName: source.name, message, authorizationExpired })
+      try {
+        let check = itemChecks.get(card.pluggyItemId)
+        if (!check) {
+          check = this.refreshItem(userId, client, card.pluggyItem.itemId)
+          itemChecks.set(card.pluggyItemId, check)
+        }
+        const item = await check
+        if (isAuthorizationExpired(item)) {
+          fail(
+            'Your Meu Pluggy authorization for this bank expired. Renew it in Meu Pluggy.',
+            true,
+          )
+          continue
+        }
+        const [transactions, bills] = await this.call(() =>
+          Promise.all([
+            client.listTransactions(card.accountId, from),
+            client.listBills(card.accountId),
+          ]),
+        )
+        const bill = computeOpenCardBill({
+          accountCurrencyCode: card.currencyCode,
+          transactions,
+          bills,
+          closingDay: source.closingDay,
+          dueDay: source.dueDay,
+          now,
+        })
+        if (!bill) {
+          fail('No closed bill from the bank and no closing/due day on this card.', false)
+          continue
+        }
+        if (item.errorCode || (item.status && item.status !== 'UPDATED')) {
+          bill.warnings.unshift({
+            code: 'pluggy_item_not_updated',
+            message:
+              `Meu Pluggy reports this bank connection as ${item.status ?? 'unknown'}` +
+              `${item.errorCode ? ` (${item.errorCode})` : ''}. The bill may be out of date.`,
+            severity: 'warning',
+          })
+        }
+        response.bills.push({
+          sourceId: source.id,
+          sourceName: source.name,
+          connectorName: item.connectorName,
+          ...bill,
+        })
+      } catch (e) {
+        if (e instanceof HttpException) {
+          fail(e.message, false)
+          continue
+        }
+        throw e
+      }
+    }
+    return response
   }
 
   private async refreshItem(
