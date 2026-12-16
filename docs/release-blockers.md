@@ -9,26 +9,6 @@ it is no longer one. Nothing here is a nice-to-have.
 
 ---
 
-## 2. `assert:constraints` has not run since the schema gained a constraint
-
-**Owner:** Anderson
-**Raised:** 2026-10-08 (Task 15 sweep, confirmed by the final review)
-
-`pnpm --filter @wimm/api assert:constraints` reads `DATABASE_URL` and queries
-live Postgres, so it cannot run offline and was out of bounds for the whole of
-the ChatGPT plan-usage plan. That plan added `User_aiByokSource_check`.
-
-Offline we verified that the declaration
-(`apps/api/src/prisma/check-constraints.ts`), the Postgres migration SQL and
-the SQLite baseline agree on all five properties: constraint name, table,
-column, both permitted values, and that NULL is permitted. That is
-triangulation, not the assertion.
-
-**Run it against a migrated Postgres before the tag.** It belongs in CI after
-`migrate deploy`.
-
----
-
 ## 3. Nothing has ever run against the real OpenAI service
 
 **Owner:** Anderson
@@ -69,3 +49,17 @@ Numbers of open items stay as they were, because other documents cite them.
    chain against `schema.sqlite.prisma` and refuses any change to a committed
    migration (`migration-checksums.json`). Workflow:
    `apps/api/prisma/migrations-sqlite/README.md`.
+
+2. **`assert:constraints` had not run since the schema gained a constraint** —
+   done 2026-12-16. Run against a PostgreSQL 16 built by `prisma migrate
+   deploy` from the committed migrations: all 19 CHECK constraints present,
+   validated and matching `check-constraints.ts`, and `prisma migrate diff
+   --exit-code` reports no drift. A deliberately drifted declaration
+   (`User_aiByokSource_check` missing `CHATGPT_PLAN`) made it fail as it
+   should. **Still open, owner's hand:** add it to CI after `Apply migrations`
+   — a cloud session cannot push changes under `.github/workflows/`:
+
+   ```yaml
+         - name: Check CHECK constraints
+           run: pnpm --filter @wimm/api run assert:constraints
+   ```
