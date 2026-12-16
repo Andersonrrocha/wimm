@@ -212,8 +212,15 @@ export function selectNativeAbiAt(paths: NativeAbiPaths, target: NativeAbiTarget
     console.log(`[select-native-abi] Cached the '${target}' build at ${cachedPath}.`)
   }
 
+  // The marker alone is not proof: it lives in `.cache/`, which survives a
+  // reinstall, while `pnpm install` rebuilds the live binary for Node. So the
+  // live file must also be byte-identical to the cached build for `target`.
   const marker = readNativeAbiMarker(paths)
-  if (marker?.target === target && existsSync(paths.liveBinary)) {
+  if (
+    marker?.target === target &&
+    existsSync(paths.liveBinary) &&
+    fileHash(paths.liveBinary) === fileHash(cachedPath)
+  ) {
     console.log(`[select-native-abi] '${target}' is already selected -- nothing to do.`)
     return
   }

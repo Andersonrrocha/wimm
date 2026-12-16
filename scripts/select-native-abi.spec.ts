@@ -75,6 +75,23 @@ describe('selectNativeAbiAt', () => {
     expect(readFileSync(paths.markerFile, 'utf8')).toBe(markerAfterFirst)
   })
 
+  it('restores the selected build when a reinstall replaced the live binary but left the marker', () => {
+    const buildNode = fakeBuild('node-binary')
+    const buildElectron = jest.fn(fakeBuild('electron-binary'))
+    selectNativeAbiAt(paths, 'node', buildNode)
+    selectNativeAbiAt(paths, 'electron', buildElectron)
+    // What `pnpm install` does after node_modules is deleted: the live copy is
+    // rebuilt for Node, while `.cache/native-abi/marker.json` still says electron.
+    writeFileSync(paths.liveBinary, 'node-binary')
+
+    buildElectron.mockClear()
+    selectNativeAbiAt(paths, 'electron', buildElectron)
+
+    expect(buildElectron).not.toHaveBeenCalled()
+    expect(readFileSync(paths.liveBinary, 'utf8')).toBe('electron-binary')
+    expect(readNativeAbiMarker(paths)?.target).toBe('electron')
+  })
+
   it('switches between two already-cached targets with a copy, not a rebuild', () => {
     const buildNode = jest.fn(fakeBuild('node-binary'))
     const buildElectron = jest.fn(fakeBuild('electron-binary'))
