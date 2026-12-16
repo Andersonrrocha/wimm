@@ -137,6 +137,37 @@ wrong (software subscriptions as `Transfers`, a toy shop as `Telecommunications`
 Our rules + AI categorization stay authoritative; Pluggy's category can feed the AI
 prompt as a hint.
 
-**Still to check** once the other institutions are connected: Nubank PF and PJ (the
-MCP only shows CPF-verified connections, so PJ may need the REST API), Mercado Pago,
-Sicredi.
+**Still to check:** Nubank PJ (the MCP only shows CPF-verified connections, so PJ
+may need the REST API) and Sicredi.
+
+## Step 0 findings — bill total vs. itemised purchases (Nubank, Mercado Pago, Banrisul)
+
+The owner noticed that, even in Open Finance apps, a card bill's total does not match
+the sum of its itemised purchases. Reconstructing each bill from the transaction list
+(no amounts recorded here on purpose) gave:
+
+- **Nubank and Mercado Pago reconcile to the cent** once the right *closing date* is
+  used. The closing date is not fixed: it sits roughly 7–8 days before the due date
+  and moves by a day or two between months. Summing "purchases in the calendar month"
+  or "up to N days before the due date" misses or double-counts the purchases near the
+  boundary, which is the mismatch people see.
+- **Banrisul gets within ~0.05%–1.2% but not to the cent** from the MCP view, for
+  reasons the REST API should remove:
+  - foreign-currency purchases are listed in their original currency only; the BRL
+    amount has to be inferred from the matching "IOF SOBRE TRANSACAO NO EXTERIOR" row
+    (3.5% of the BRL amount). REST exposes `amountInAccountCurrency`.
+  - installments of every running plan are posted on the closing day with `NN/MM` in
+    the description; the closing day itself is not exposed, and some rows arrive with
+    a masked description (`••/••`), so a missing or masked installment row leaves a
+    residual.
+  - REST gives `billId` on each posted card transaction, which makes the grouping
+    exact instead of inferred from dates.
+- The bill payment credit on the card side ("PGTO HOME/OFFICE BANKING", "Pagamento
+  recebido") is in the same list as purchases and must be excluded from the sum.
+
+**Design consequence for step 3:** the bill total (`bill.totalAmount`) is the
+authority for cash flow; itemised purchases are the authority for categories. When a
+bill is reconciled, any residual between the two is kept as an explicit, visible
+adjustment line on that bill (never silently spread over categories), so reports sum
+to what was actually paid while category detail is kept. Grouping uses `billId` when
+present and falls back to the closing-date window otherwise.
