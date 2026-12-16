@@ -4,6 +4,7 @@ import { useOutletContext } from 'react-router-dom'
 import { PageHeader } from '../components/ui/page-header'
 import { Tabs } from '../components/ui/tabs'
 import type { QuickAddTab } from '../components/quick-add-modal'
+import { BankSyncTab } from './settings/bank-sync-tab'
 import { CategoriesTab } from './settings/categories-tab'
 import { PreferencesTab } from './settings/preferences-tab'
 import { SourcesTab } from './settings/sources-tab'
@@ -13,7 +14,7 @@ type OutletCtx = {
   openQuickAdd: (tab?: QuickAddTab) => void
 }
 
-type SectionId = 'categories' | 'sources' | 'rules' | 'preferences'
+type SectionId = 'categories' | 'sources' | 'rules' | 'bankSync' | 'preferences'
 
 export function SettingsPage(): JSX.Element {
   const { t } = useTranslation()
@@ -39,6 +40,7 @@ export function SettingsPage(): JSX.Element {
           </Tabs.Trigger>
           <Tabs.Trigger value="sources">{t('settings.tabSources')}</Tabs.Trigger>
           <Tabs.Trigger value="rules">{t('settings.tabRules')}</Tabs.Trigger>
+          <Tabs.Trigger value="bankSync">{t('settings.tabBankSync')}</Tabs.Trigger>
           <Tabs.Trigger value="preferences">
             {t('settings.tabPreferences')}
           </Tabs.Trigger>
@@ -52,6 +54,9 @@ export function SettingsPage(): JSX.Element {
         </Tabs.Panel>
         <Tabs.Panel value="rules">
           <RulesTab />
+        </Tabs.Panel>
+        <Tabs.Panel value="bankSync">
+          <BankSyncTab />
         </Tabs.Panel>
         <Tabs.Panel value="preferences">
           <PreferencesTab />

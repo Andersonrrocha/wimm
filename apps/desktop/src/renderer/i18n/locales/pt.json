@@ -117,7 +117,8 @@
       "restoreConfirmBody": "Isso substitui todos os dados atuais em \"{{profile}}\" pelo backup de {{date}}. Os dados atuais serão salvos como um backup próprio antes.",
       "restoreConfirmAction": "Restaurar",
       "restoreCancel": "Cancelar"
-    }
+    },
+    "tabBankSync": "Sincronização bancária"
   },
   "ai": {
     "chatgpt": {
@@ -380,6 +381,14 @@
       "save": "Salvar mapeamento",
       "mapButton": "Mapear colunas do CSV",
       "editButton": "Editar mapeamento de colunas"
+    },
+    "pluggy": {
+      "linked": "Vinculada ao Meu Pluggy: {{name}}",
+      "from": "A partir de",
+      "fromHint": "Vazio = últimos 90 dias",
+      "sync": "Sincronizar do Meu Pluggy",
+      "syncing": "Sincronizando…",
+      "syncFailed": "Falha na sincronização."
     }
   },
   "recurrences": {
@@ -636,6 +645,37 @@
     "picker": {
       "title": "Escolha um perfil",
       "body": "O WIMM encontrou mais de um perfil neste computador. Escolha um para abri-lo."
+    }
+  },
+  "bankSync": {
+    "title": "Meu Pluggy",
+    "subtitle": "Traga os dados do banco pela sua própria conta Meu Pluggy (gratuita, uso pessoal). Cada sincronização é pré-visualizada na página Importar antes de salvar.",
+    "failedLoad": "Não foi possível carregar as configurações do Meu Pluggy.",
+    "actionFailed": "Não deu certo. Tente de novo.",
+    "credentialsTitle": "Credenciais",
+    "credentialsHint": "Do painel do Meu Pluggy (Desenvolvedores). Conferidas com a Pluggy e guardadas criptografadas; nunca exibidas de volta.",
+    "credentialsConfigured": "Credenciais configuradas ✓",
+    "clientId": "Client ID",
+    "clientSecret": "Client secret",
+    "save": "Salvar",
+    "checking": "Conferindo…",
+    "remove": "Remover",
+    "connectionsTitle": "Conexões bancárias",
+    "itemId": "Item ID",
+    "itemIdHint": "Copie de cada conexão no painel do Meu Pluggy.",
+    "add": "Adicionar",
+    "noConnections": "Nenhuma conexão ainda. Adicione uma pelo item ID.",
+    "unknownBank": "Banco",
+    "expired": "Autorização expirada",
+    "expiredHint": "A autorização anual do Meu Pluggy para este banco expirou. Renove no Meu Pluggy e depois confira aqui de novo.",
+    "recheck": "Conferir de novo",
+    "account": "Conta",
+    "accountType": "Tipo",
+    "importInto": "Importar para",
+    "notLinked": "Não vinculada",
+    "type": {
+      "BANK": "Conta",
+      "CREDIT": "Cartão de crédito"
     }
   }
 }

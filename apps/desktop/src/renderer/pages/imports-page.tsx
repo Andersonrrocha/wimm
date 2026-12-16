@@ -10,6 +10,7 @@ import {
   type CommitImportResponse,
   type ImportPreviewResponse,
   type ImportPreviewRow,
+  type PluggyStatusResponse,
   type Source,
 } from '@wimm/shared'
 import type { AxiosError } from 'axios'
@@ -22,6 +23,8 @@ import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Field } from '../components/ui/field'
 import { Panel } from '../components/ui/panel'
+import { DatePicker } from '../components/ui/date-picker'
+import { PLUGGY_STATUS_QUERY_KEY } from './settings/bank-sync-tab'
 import { CsvMappingModal } from '../components/csv-mapping-modal'
 import {
   SaveAsRuleModal,
@@ -153,6 +156,20 @@ export function ImportsPage(): JSX.Element {
     enabled: isCsvFile && !!sourceId,
   })
 
+  const showPreview = (data: ImportPreviewResponse): void => {
+    setPreview(data)
+    const next: Record<string, boolean> = {}
+    const nextCat: Record<string, string> = {}
+    for (const row of data.rows) {
+      next[row.fingerprint] = !row.isDuplicate
+      // Prefer the rule match; fall back to AI when present and no rule fired.
+      nextCat[row.fingerprint] =
+        row.suggestedCategoryId ?? row.aiSuggestedCategoryId ?? ''
+    }
+    setIncludeByFingerprint(next)
+    setCategoryByFingerprint(nextCat)
+  }
+
   const previewMut = useMutation({
     mutationFn: async (payload: { file: File; sourceId: string }) => {
       const form = new FormData()
@@ -164,19 +181,42 @@ export function ImportsPage(): JSX.Element {
       )
       return data
     },
-    onSuccess: (data) => {
-      setPreview(data)
-      const next: Record<string, boolean> = {}
-      const nextCat: Record<string, string> = {}
-      for (const row of data.rows) {
-        next[row.fingerprint] = !row.isDuplicate
-        // Prefer the rule match; fall back to AI when present and no rule fired.
-        nextCat[row.fingerprint] =
-          row.suggestedCategoryId ?? row.aiSuggestedCategoryId ?? ''
-      }
-      setIncludeByFingerprint(next)
-      setCategoryByFingerprint(nextCat)
+    onSuccess: showPreview,
+  })
+
+  // Meu Pluggy: a source linked to a bank account can be synced instead of
+  // uploading a file. The sync returns the same preview a file does.
+  const { data: pluggyStatus } = useQuery({
+    queryKey: PLUGGY_STATUS_QUERY_KEY,
+    queryFn: async () => {
+      const { data } = await apiClient.get<PluggyStatusResponse>('/imports/pluggy')
+      return data
     },
+  })
+  const linkedPluggy = useMemo(() => {
+    if (!sourceId || !pluggyStatus?.configured) return null
+    for (const item of pluggyStatus.items) {
+      const account = item.accounts.find((a) => a.sourceId === sourceId)
+      if (account) return { item, account }
+    }
+    return null
+  }, [pluggyStatus, sourceId])
+  const [syncFrom, setSyncFrom] = useState('')
+
+  const syncMut = useMutation({
+    mutationFn: async (payload: { sourceId: string; dateFrom: string }) => {
+      const { data } = await apiClient.post<ImportPreviewResponse>(
+        '/imports/pluggy/preview',
+        {
+          sourceId: payload.sourceId,
+          ...(payload.dateFrom ? { dateFrom: payload.dateFrom } : {}),
+        },
+      )
+      return data
+    },
+    onSuccess: showPreview,
+    // The sync re-reads the connection's status (e.g. an expired authorization).
+    onSettled: () => void qc.invalidateQueries({ queryKey: PLUGGY_STATUS_QUERY_KEY }),
   })
 
   const commitMut = useMutation({
@@ -208,7 +248,8 @@ export function ImportsPage(): JSX.Element {
     preview &&
     selectedRows.length > 0 &&
     !commitMut.isPending &&
-    !previewMut.isPending
+    !previewMut.isPending &&
+    !syncMut.isPending
 
   const handlePreview = (e: FormEvent): void => {
     e.preventDefault()
@@ -233,6 +274,7 @@ export function ImportsPage(): JSX.Element {
               installmentTotal: r.installmentTotal,
             }
           : {}),
+        ...(r.statementBilling ? { statementBilling: r.statementBilling } : {}),
       }
     })
     if (rows.length === 0) return
@@ -377,6 +419,41 @@ export function ImportsPage(): JSX.Element {
               </Button>
             </div>
           ) : null}
+          {linkedPluggy ? (
+            <div className="flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:items-end sm:gap-3">
+              <div className="min-w-0 flex-1 text-wm-sm text-fg-muted">
+                {t('imports.pluggy.linked', {
+                  name: [linkedPluggy.item.connectorName, linkedPluggy.account.name]
+                    .filter(Boolean)
+                    .join(' · '),
+                })}
+                {linkedPluggy.item.authorizationExpired ? (
+                  <div className="mt-1 text-negative">{t('bankSync.expiredHint')}</div>
+                ) : null}
+              </div>
+              <Field label={t('imports.pluggy.from')} hint={t('imports.pluggy.fromHint')}>
+                <DatePicker
+                  value={syncFrom}
+                  onChange={setSyncFrom}
+                  ariaLabel={t('imports.pluggy.from')}
+                />
+              </Field>
+              <div className="flex shrink-0 sm:pb-px">
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={syncMut.isPending || previewMut.isPending}
+                  onClick={() => {
+                    setLastCommit(null)
+                    syncMut.mutate({ sourceId, dateFrom: syncFrom })
+                  }}
+                  className="w-full sm:w-auto"
+                >
+                  {syncMut.isPending ? t('imports.pluggy.syncing') : t('imports.pluggy.sync')}
+                </Button>
+              </div>
+            </div>
+          ) : null}
           {showCreditCardImportNote ? (
             <p className="max-w-2xl text-wm-sm leading-relaxed text-fg-muted">
               {t('imports.creditCardImportDisclaimer')}
@@ -387,6 +464,11 @@ export function ImportsPage(): JSX.Element {
         {previewMut.error && (
           <p className="text-wm-sm text-negative">
             {previewErrorMessage(previewMut.error, t('imports.previewFailed'))}
+          </p>
+        )}
+        {syncMut.error && (
+          <p className="text-wm-sm text-negative">
+            {previewErrorMessage(syncMut.error, t('imports.pluggy.syncFailed'))}
           </p>
         )}
         {lastCommit && (

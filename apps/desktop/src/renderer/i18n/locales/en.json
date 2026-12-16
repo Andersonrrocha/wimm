@@ -117,7 +117,8 @@
       "restoreConfirmBody": "This replaces all current data in \"{{profile}}\" with the backup from {{date}}. The current data will be saved as its own backup first.",
       "restoreConfirmAction": "Restore",
       "restoreCancel": "Cancel"
-    }
+    },
+    "tabBankSync": "Bank sync"
   },
   "ai": {
     "chatgpt": {
@@ -380,6 +381,14 @@
       "save": "Save mapping",
       "mapButton": "Map CSV columns",
       "editButton": "Edit column mapping"
+    },
+    "pluggy": {
+      "linked": "Linked to Meu Pluggy: {{name}}",
+      "from": "From",
+      "fromHint": "Empty = last 90 days",
+      "sync": "Sync from Meu Pluggy",
+      "syncing": "Syncing…",
+      "syncFailed": "Sync failed."
     }
   },
   "recurrences": {
@@ -636,6 +645,37 @@
     "picker": {
       "title": "Choose a profile",
       "body": "WIMM found more than one profile on this computer. Pick one to open it."
+    }
+  },
+  "bankSync": {
+    "title": "Meu Pluggy",
+    "subtitle": "Bring your bank data from your own Meu Pluggy account (free, personal use). Each sync is previewed on the Import page before anything is saved.",
+    "failedLoad": "Could not load the Meu Pluggy settings.",
+    "actionFailed": "That did not work. Try again.",
+    "credentialsTitle": "Credentials",
+    "credentialsHint": "From the Meu Pluggy dashboard (Developers). Checked with Pluggy, then stored encrypted; never shown again.",
+    "credentialsConfigured": "Credentials configured ✓",
+    "clientId": "Client ID",
+    "clientSecret": "Client secret",
+    "save": "Save",
+    "checking": "Checking…",
+    "remove": "Remove",
+    "connectionsTitle": "Bank connections",
+    "itemId": "Item ID",
+    "itemIdHint": "Copy it from each connection in the Meu Pluggy dashboard.",
+    "add": "Add",
+    "noConnections": "No bank connection yet. Add one by its item ID.",
+    "unknownBank": "Bank",
+    "expired": "Authorization expired",
+    "expiredHint": "Your yearly Meu Pluggy authorization for this bank expired. Renew it in Meu Pluggy, then check it here again.",
+    "recheck": "Check again",
+    "account": "Account",
+    "accountType": "Type",
+    "importInto": "Import into",
+    "notLinked": "Not linked",
+    "type": {
+      "BANK": "Account",
+      "CREDIT": "Credit card"
     }
   }
 }
