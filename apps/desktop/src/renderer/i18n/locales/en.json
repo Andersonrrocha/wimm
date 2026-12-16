@@ -677,5 +677,20 @@
       "BANK": "Account",
       "CREDIT": "Credit card"
     }
+  },
+  "openBills": {
+    "title": "Open card bills",
+    "provisional": "Running totals from your bank, read live. Provisional until each bill closes; not counted in reports.",
+    "refresh": "Refresh",
+    "loading": "Reading from Meu Pluggy…",
+    "failed": "Could not read the open bills from Meu Pluggy.",
+    "closes": "closes {{date}}",
+    "due": "due {{date}}",
+    "datesFromSettings": "dates from the card settings",
+    "warnings": "Warnings: {{count}}",
+    "empty": "No purchases on this bill yet.",
+    "colDate": "Date",
+    "colDescription": "Description",
+    "colAmount": "Amount"
   }
 }

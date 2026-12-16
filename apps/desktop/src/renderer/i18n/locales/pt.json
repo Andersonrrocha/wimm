@@ -677,5 +677,20 @@
       "BANK": "Conta",
       "CREDIT": "Cartão de crédito"
     }
+  },
+  "openBills": {
+    "title": "Faturas em aberto",
+    "provisional": "Totais parciais lidos agora do seu banco. Provisórios até cada fatura fechar; não entram nos relatórios.",
+    "refresh": "Atualizar",
+    "loading": "Lendo do Meu Pluggy…",
+    "failed": "Não foi possível ler as faturas em aberto do Meu Pluggy.",
+    "closes": "fecha {{date}}",
+    "due": "vence {{date}}",
+    "datesFromSettings": "datas da configuração do cartão",
+    "warnings": "Avisos: {{count}}",
+    "empty": "Nenhuma compra nesta fatura ainda.",
+    "colDate": "Data",
+    "colDescription": "Descrição",
+    "colAmount": "Valor"
   }
 }

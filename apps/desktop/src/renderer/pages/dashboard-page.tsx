@@ -28,6 +28,7 @@ import type {
   Transaction,
 } from "@wimm/shared";
 import { Plus } from "lucide-react";
+import { OpenCardBillsPanel } from "../components/open-card-bills-panel";
 import { useAuth } from "../context/auth-context";
 import { apiClient } from "../lib/api-client";
 import { reportCategoryDisplayName } from "../lib/category-label";
@@ -715,6 +716,8 @@ export function DashboardPage(): JSX.Element {
           )}
         </Panel>
       </section>
+
+      <OpenCardBillsPanel />
 
       <section>
         <Panel
