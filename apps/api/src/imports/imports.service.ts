@@ -43,7 +43,21 @@ import {
 
 const MAX_IMPORT_ROWS = 10_000
 
-type NormalizedLedgerRow = {
+export type PreviewRow = {
+  occurredAt: string
+  kind: TransactionKind
+  amount: string
+  description: string
+  fingerprint: string
+  isDuplicate: boolean
+  suggestedCategoryId: string | null
+  aiSuggestedCategoryId?: string | null
+  aiConfidence?: number
+  installmentCurrent?: number
+  installmentTotal?: number
+}
+
+export type NormalizedLedgerRow = {
   occurredAt: Date
   kind: TransactionKind
   amountAbs: number
@@ -190,7 +204,42 @@ export class ImportsService {
     }
 
     const normalized = parsed.map((r) => toNormalized(r))
+    const { rows, duplicateCount, newCount } = await this.buildPreviewRows(
+      userId,
+      sourceId,
+      normalized,
+    )
 
+    return {
+      format,
+      fileName: file.originalname,
+      rows,
+      totalParsed: rows.length,
+      duplicateCount,
+      newCount,
+      ...(statementBillingPreview !== undefined
+        ? { statementBilling: statementBillingPreview }
+        : {}),
+      // Warnings are preview-only; ImportBatch does not persist them yet.
+      parserWarnings,
+    }
+  }
+
+  /**
+   * Turns normalized rows into preview rows: fingerprint, duplicate flag
+   * against what is already stored, rule (and optional AI) category
+   * suggestion. Shared by file imports and bank sync, so both dedupe and
+   * categorize the same way.
+   */
+  async buildPreviewRows(
+    userId: string,
+    sourceId: string,
+    normalized: NormalizedLedgerRow[],
+  ): Promise<{
+    rows: PreviewRow[]
+    duplicateCount: number
+    newCount: number
+  }> {
     const fingerprints = normalized.map((n) =>
       computeImportFingerprint(
         userId,
@@ -220,19 +269,7 @@ export class ImportsService {
     const systemCtx =
       await this.categorizationRules.loadSystemResolutionContext(userId)
 
-    const rows: Array<{
-      occurredAt: string
-      kind: TransactionKind
-      amount: string
-      description: string
-      fingerprint: string
-      isDuplicate: boolean
-      suggestedCategoryId: string | null
-      aiSuggestedCategoryId?: string | null
-      aiConfidence?: number
-      installmentCurrent?: number
-      installmentTotal?: number
-    }> = normalized.map((n, i) => {
+    const rows: PreviewRow[] = normalized.map((n, i) => {
       const fingerprint = fingerprints[i]
       const isDuplicate = dupSet.has(fingerprint)
       const suggestedCategoryId =
@@ -263,20 +300,7 @@ export class ImportsService {
 
     const duplicateCount = rows.filter((r) => r.isDuplicate).length
     const newCount = rows.length - duplicateCount
-
-    return {
-      format,
-      fileName: file.originalname,
-      rows,
-      totalParsed: rows.length,
-      duplicateCount,
-      newCount,
-      ...(statementBillingPreview !== undefined
-        ? { statementBilling: statementBillingPreview }
-        : {}),
-      // Warnings are preview-only; ImportBatch does not persist them yet.
-      parserWarnings,
-    }
+    return { rows, duplicateCount, newCount }
   }
 
   async commit(userId: string, dto: CommitImportDto) {
