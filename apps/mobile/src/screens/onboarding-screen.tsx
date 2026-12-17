@@ -120,27 +120,39 @@ function BillingCycleStep({
   onChange: (next: ChartDateMode) => void
 }): JSX.Element {
   const { t } = useTranslation()
+  const billingCycle = mode === 'BILLING_CYCLE'
   return (
     <View style={styles.stepLeft}>
       <Text style={styles.title}>{t('onboarding.billingTitle')}</Text>
       <Text style={styles.body}>{t('onboarding.billingBody')}</Text>
 
+      {/* Reacts to the toggle below: the chosen mode's row is lit, and the
+          closing line names the month the charts will use. */}
       <View style={styles.example}>
         <ExampleRow
           label={t('onboarding.billingExampleSpentLabel')}
-          value="R$ 200 — May 5"
-          highlight={false}
+          value={t('onboarding.billingExampleSpentValue')}
+          tone="plain"
         />
         <ExampleRow
-          label={t('onboarding.billingExampleOtherApps')}
-          value="May"
-          highlight={false}
+          label={t('onboarding.modeBillingCycle')}
+          value={t('onboarding.billingExampleBillingMonth')}
+          tone={billingCycle ? 'hi' : 'dim'}
         />
         <ExampleRow
-          label={t('onboarding.billingExampleWimm')}
-          value="June"
-          highlight
+          label={t('onboarding.modePurchaseDate')}
+          value={t('onboarding.billingExamplePurchaseMonth')}
+          tone={billingCycle ? 'dim' : 'hi'}
         />
+        <Text style={styles.exampleResult}>
+          {t('onboarding.billingExampleResult', {
+            month: t(
+              billingCycle
+                ? 'onboarding.billingExampleBillingMonth'
+                : 'onboarding.billingExamplePurchaseMonth',
+            ),
+          })}
+        </Text>
       </View>
 
       <Segmented
@@ -169,16 +181,22 @@ function ReadyStep(): JSX.Element {
 function ExampleRow({
   label,
   value,
-  highlight,
+  tone,
 }: {
   label: string
   value: string
-  highlight: boolean
+  tone: 'plain' | 'hi' | 'dim'
 }): JSX.Element {
   return (
     <View style={styles.exampleRow}>
       <Text style={styles.exampleLabel}>{label}</Text>
-      <Text style={[styles.exampleValue, highlight && styles.exampleValueHi]}>
+      <Text
+        style={[
+          styles.exampleValue,
+          tone === 'hi' && styles.exampleValueHi,
+          tone === 'dim' && styles.exampleValueDim,
+        ]}
+      >
         {value}
       </Text>
     </View>
@@ -253,6 +271,14 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   exampleValueHi: { color: colors.accent },
+  exampleValueDim: { color: colors.fgMuted },
+  exampleResult: {
+    color: colors.fg,
+    fontSize: fontSize.xs,
+    borderTopColor: colors.line,
+    borderTopWidth: 1,
+    paddingTop: spacing.sm,
+  },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
