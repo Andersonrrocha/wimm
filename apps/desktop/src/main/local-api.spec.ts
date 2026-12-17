@@ -178,6 +178,36 @@ describe('createProfileAndOpen / openProfile', () => {
     expect(res.status).toBe(200)
   })
 
+  it('finishes a creation that was interrupted before the User row was seeded', async () => {
+    handle = await createProfileAndOpen({ profileDir, name: 'Test Profile' })
+    await handle.close()
+    handle = undefined
+
+    // The state a first launch leaves when it fails after registering the
+    // profile and migrating its database, but before seeding the user.
+    const profile = readSoleRegisteredProfile(profileDir)
+    const dbFile = join(profileDir, 'profiles', profile.databaseFileName)
+    const db = openLocalDatabase(dbFile)
+    db.prepare('DELETE FROM "User"').run()
+    db.close()
+
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      handle = await openProfile({ profileDir, profile })
+    } finally {
+      warn.mockRestore()
+    }
+    const res = await fetch(`http://127.0.0.1:${handle.port}/api/sources`, {
+      headers: { [SESSION_TOKEN_HEADER]: handle.token },
+    })
+    expect(res.status).toBe(200)
+
+    const check = openLocalDatabase(dbFile, { readonly: true })
+    const users = (check.prepare('SELECT COUNT(*) AS n FROM "User"').get() as { n: number }).n
+    check.close()
+    expect(users).toBe(1)
+  })
+
   it('surfaces a NewerDatabaseError, not a raw crash, when the profile database was migrated by a newer build', async () => {
     // First launch creates and migrates a real profile database.
     handle = await createProfileAndOpen({ profileDir, name: 'Test Profile' })

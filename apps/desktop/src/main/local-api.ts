@@ -132,6 +132,7 @@ import {
   touchProfile,
   type Profile,
 } from '@wimm/api/dist/prisma/local/profile-registry'
+import { openLocalDatabase } from '@wimm/api/dist/prisma/local/open-local-database'
 import { resolveProfileAiKeyEncryptionSecret } from '@wimm/api/dist/prisma/local/profile-secret'
 import {
   exportDatabaseCopy,
@@ -314,6 +315,15 @@ export function rethrowMigrationFailure(err: unknown): never {
  * `app.local.module.spec.ts` and `local-route-posture.spec.ts` already use
  * for the same purpose.
  */
+function hasAnyUser(databaseFile: string): boolean {
+  const db = openLocalDatabase(databaseFile, { readonly: true })
+  try {
+    return db.prepare('SELECT 1 FROM "User" LIMIT 1').get() !== undefined
+  } finally {
+    db.close()
+  }
+}
+
 async function seedDefaultUser(databaseFile: string): Promise<void> {
   const seeding = new LocalPrismaService(databaseFile)
   await seeding.onModuleInit()
@@ -363,7 +373,8 @@ function assertBoundToLoopback(address: AddressInfo | string | null): void {
  *
  * 1. Applies any pending SQLite migrations to `profile`'s database,
  *    snapshotting first if anything is pending.
- * 2. Seeds the single placeholder `User` row if `isNewProfile` (a profile
+ * 2. Seeds the single placeholder `User` row if `isNewProfile`, or if an
+ *    earlier creation was interrupted before seeding it (a profile
  *    `createProfileAndOpen` just registered has no rows yet; one opened by
  *    `openProfile` already has its row from when it was created).
  * 3. Resolves this profile's AI key encryption secret
@@ -408,7 +419,20 @@ async function bootProfileDatabase(
     rethrowMigrationFailure(err)
   }
 
-  if (isNewProfile) {
+  // A new profile gets its User row here. An existing one normally already
+  // has it -- unless its creation was interrupted between registering the
+  // profile and seeding the row (any failure in this function on the first
+  // launch, e.g. a native module built for the wrong ABI). Such a profile
+  // would otherwise fail on every launch from then on (ActiveProfileService
+  // requires exactly one User), and it can hold no data, since every row
+  // references the user. Finishing the creation is the only sensible repair.
+  if (isNewProfile || !hasAnyUser(databaseFile)) {
+    if (!isNewProfile) {
+      console.warn(
+        `bootProfileDatabase: profile "${profile.id}" has no User row -- its creation was interrupted. ` +
+          'Seeding the placeholder user now to finish it.',
+      )
+    }
     await seedDefaultUser(databaseFile)
   }
 
