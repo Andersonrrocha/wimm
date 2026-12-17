@@ -126,6 +126,7 @@ function BillingCycleStep({
   onChange: (next: ChartDateMode) => void
 }): JSX.Element {
   const { t } = useTranslation()
+  const billingCycle = mode === 'BILLING_CYCLE'
   return (
     <div className="flex flex-col gap-4">
       <h1 className="m-0 text-wm-lg font-medium text-fg">
@@ -134,19 +135,38 @@ function BillingCycleStep({
       <p className="m-0 text-wm-sm leading-relaxed text-fg-muted">
         {t('onboarding.billingBody')}
       </p>
+      {/* Reacts to the toggle below: the row for the chosen mode is the one
+          lit, and the closing line names the month the charts will use. */}
       <div className="flex flex-col gap-2 rounded-sm border border-line bg-surface-2 p-3 text-wm-xs text-fg-muted">
         <div className="flex items-center justify-between">
           <span>{t('onboarding.billingExampleSpentLabel')}</span>
-          <span className="text-fg">R$ 200 — May 5</span>
+          <span className="text-fg">{t('onboarding.billingExampleSpentValue')}</span>
         </div>
         <div className="flex items-center justify-between">
-          <span>{t('onboarding.billingExampleOtherApps')}</span>
-          <span className="text-fg-muted">May</span>
+          <span className={billingCycle ? 'text-fg' : undefined}>
+            {t('onboarding.modeBillingCycle')}
+          </span>
+          <span className={billingCycle ? 'text-accent' : 'text-fg-muted'}>
+            {t('onboarding.billingExampleBillingMonth')}
+          </span>
         </div>
         <div className="flex items-center justify-between">
-          <span>{t('onboarding.billingExampleWimm')}</span>
-          <span className="text-accent">June</span>
+          <span className={billingCycle ? undefined : 'text-fg'}>
+            {t('onboarding.modePurchaseDate')}
+          </span>
+          <span className={billingCycle ? 'text-fg-muted' : 'text-accent'}>
+            {t('onboarding.billingExamplePurchaseMonth')}
+          </span>
         </div>
+        <p className="m-0 border-t border-line pt-2 text-fg">
+          {t('onboarding.billingExampleResult', {
+            month: t(
+              billingCycle
+                ? 'onboarding.billingExampleBillingMonth'
+                : 'onboarding.billingExamplePurchaseMonth',
+            ),
+          })}
+        </p>
       </div>
       <ChartDateModeToggle value={mode} onChange={onChange} />
     </div>
