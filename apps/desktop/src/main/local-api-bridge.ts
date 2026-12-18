@@ -327,6 +327,11 @@ export async function forwardLocalApiRequest(
   const { body, contentType } = buildRequestBody(payload.data)
 
   const headers = buildAllowedHeaders(payload.headers)
+  // A multipart body's Content-Type must carry the boundary `fetch` picks
+  // for this FormData, so whatever the renderer sent is dropped: axios's
+  // default (urlencoded) made the API parse a file upload as a form and
+  // refuse anything over 100 KB with "request entity too large".
+  if (body instanceof FormData) headers.delete('Content-Type')
   if (contentType && !headers.has('Content-Type')) {
     headers.set('Content-Type', contentType)
   }

@@ -190,6 +190,48 @@ describe('forwardLocalApiRequest -- FormData reconstruction', () => {
     expect(typeof res.status).toBe('number')
     expect(res.status).toBeLessThan(500)
   })
+
+  it('ignores a Content-Type the renderer sent with a file upload, so a large file is parsed as multipart', async () => {
+    const sourceRes = await forwardLocalApiRequest(handle, {
+      method: 'POST',
+      path: '/api/sources',
+      data: { name: 'Checking', type: SourceType.BANK_ACCOUNT },
+    })
+    const sourceId = (sourceRes.data as { id: string }).id
+
+    // Well over body-parser's 100 KB form limit, as a real card-bill PDF is.
+    const rows = Array.from(
+      { length: 4000 },
+      (_, n) => `2026-01-15,Coffee shop number ${n},-4.50`,
+    )
+    const bytes = new TextEncoder().encode(
+      `date,description,amount\n${rows.join('\n')}\n`,
+    )
+    expect(bytes.length).toBeGreaterThan(150_000)
+
+    const res = await forwardLocalApiRequest(handle, {
+      method: 'POST',
+      path: '/api/imports/preview',
+      // What axios puts on a POST when no adapter of its own strips it.
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      data: {
+        __wimmFormData: true,
+        parts: [
+          { kind: 'field', name: 'sourceId', value: sourceId },
+          {
+            kind: 'file',
+            name: 'file',
+            fileName: 'statement.csv',
+            mimeType: 'text/csv',
+            bytes,
+          },
+        ],
+      },
+    })
+
+    expect(res.status).not.toBe(413)
+    expect(res.status).toBeLessThan(500)
+  })
 })
 
 /**
