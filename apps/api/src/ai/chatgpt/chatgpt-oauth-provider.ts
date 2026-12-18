@@ -294,9 +294,13 @@ export class ChatGptOAuthProvider implements AiProvider {
   private readonly store: ChatGptOAuthProviderDeps['store']
   private readonly fetchImpl: typeof fetch
   private readonly diagnostics: DiagnosticsRecorder | undefined
-  private cachedModel: { id: string; at: number } | null = null
-  /** Models the plan refused as outside its catalog; not tried again. */
-  private readonly unavailableModels = new Set<string>()
+  /**
+   * Per user, because one hosted server serves several ChatGPT accounts and
+   * each plan has its own catalog: the model the plan last accepted...
+   */
+  private readonly cachedModels = new Map<string, { id: string; at: number }>()
+  /** ...and the models it refused as outside its catalog (not tried again). */
+  private readonly unavailableModels = new Map<string, Set<string>>()
 
   constructor(deps: ChatGptOAuthProviderDeps) {
     this.refresh = deps.refresh
@@ -377,7 +381,7 @@ export class ChatGptOAuthProvider implements AiProvider {
     ): ChatGptConnectionTest => {
       const result = {
         ...partial,
-        requestedModel: this.cachedModel?.id ?? null,
+        requestedModel: this.cachedModels.get(userId)?.id ?? null,
         latencyMs: Date.now() - started,
       }
       this.diagnostics?.record(
@@ -474,7 +478,7 @@ export class ChatGptOAuthProvider implements AiProvider {
       return this.skip('token', 'No usable access token could be had just now.')
     }
 
-    const models = await this.modelCandidates(token)
+    const models = await this.modelCandidates(userId, token)
     if (models.length === 0) {
       return this.fail(
         new ChatGptRequestError('No ChatGPT model is left to try.', {
@@ -529,7 +533,7 @@ export class ChatGptOAuthProvider implements AiProvider {
       const outsideCatalog =
         response.status === 400 && code === 'model_not_found'
       if (!outsideCatalog) break
-      this.unavailableModels.add(model)
+      this.refusedModels(userId).add(model)
       const next = models[attempt + 1]
       this.diagnostics?.record(
         'models',
@@ -543,12 +547,12 @@ export class ChatGptOAuthProvider implements AiProvider {
     if (!response.ok) {
       // A refusal may mean the chosen model is not offered any more; read
       // the list again next time rather than repeating it for hours.
-      this.cachedModel = null
+      this.cachedModels.delete(userId)
       return this.fail(failure(response.status, code))
     }
     // Accepted, so this is the model to start from for a while.
-    if (this.cachedModel?.id !== model) {
-      this.cachedModel = { id: model, at: Date.now() }
+    if (this.cachedModels.get(userId)?.id !== model) {
+      this.cachedModels.set(userId, { id: model, at: Date.now() })
     }
 
     const answer = await readAnswer(response)
@@ -563,7 +567,7 @@ export class ChatGptOAuthProvider implements AiProvider {
     }
     if (answer.kind === 'failed') {
       // An error delivered inside the stream, on an HTTP 200.
-      this.cachedModel = null
+      this.cachedModels.delete(userId)
       return this.fail(failure(response.status, answer.code))
     }
     const answeredModel = responseModel(answer.data) ?? model
@@ -588,18 +592,25 @@ export class ChatGptOAuthProvider implements AiProvider {
     }
   }
 
+  private refusedModels(userId: string): Set<string> {
+    let refused = this.unavailableModels.get(userId)
+    if (refused === undefined) {
+      refused = new Set<string>()
+      this.unavailableModels.set(userId, refused)
+    }
+    return refused
+  }
+
   /**
    * The models to try, in order (`chatgpt-models.ts`). A model the plan has
    * accepted is reused alone for `MODEL_CACHE_MS`; otherwise the ranking is
    * rebuilt from `GET /v1/models` with the user's own token (the plan's
    * catalog), leaving out models the plan already refused.
    */
-  private async modelCandidates(token: string): Promise<string[]> {
-    if (
-      this.cachedModel !== null &&
-      Date.now() - this.cachedModel.at < MODEL_CACHE_MS
-    ) {
-      return [this.cachedModel.id]
+  private async modelCandidates(userId: string, token: string): Promise<string[]> {
+    const cached = this.cachedModels.get(userId)
+    if (cached !== undefined && Date.now() - cached.at < MODEL_CACHE_MS) {
+      return [cached.id]
     }
     let listed: string[] = []
     try {
@@ -612,12 +623,13 @@ export class ChatGptOAuthProvider implements AiProvider {
     } catch {
       // Recorded by the diagnostic fetch wrapper; the known ids still apply.
     }
-    const models = rankModelCandidates(listed, this.unavailableModels)
+    const refused = this.refusedModels(userId)
+    const models = rankModelCandidates(listed, refused)
     this.diagnostics?.record(
       'models',
       models.length === 0 ? 'error' : 'info',
       `Trying in order: ${models.join(', ') || 'nothing'}`,
-      { available: listed, refused: [...this.unavailableModels] },
+      { available: listed, refused: [...refused] },
     )
     return models
   }

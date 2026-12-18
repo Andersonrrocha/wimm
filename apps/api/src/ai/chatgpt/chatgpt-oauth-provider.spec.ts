@@ -1154,6 +1154,24 @@ describe('ChatGptOAuthProvider', () => {
       )
     })
 
+    it("keeps each user's refused and accepted models apart", async () => {
+      const { provider, calls } = build({
+        tokens: [TOKEN_A, TOKEN_A],
+        responses: [outsideCatalog(), goodAnswer(), goodAnswer()],
+      })
+      await expect(run(provider)).resolves.toEqual(GOOD_RESULT)
+      await expect(
+        provider.categorizeBatch({ userId: 'user-2', transactions, candidates }),
+      ).resolves.toEqual(GOOD_RESULT)
+      // Another user's plan starts from its own catalog: the first user's
+      // refusal and accepted model say nothing about it.
+      expect(calls.map((call) => call.body.model)).toEqual([
+        'gpt-6-luna',
+        'gpt-5.6-luna',
+        'gpt-6-luna',
+      ])
+    })
+
     it('does not move on for other 400s', async () => {
       const { provider, calls } = build({
         responses: [json(400, { error: { code: 'invalid_value' } })],

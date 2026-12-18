@@ -1,5 +1,4 @@
 import { Module, type OnModuleInit } from '@nestjs/common'
-import { ConfigService } from '@nestjs/config'
 import { AiModule } from '../ai.module'
 import { AiProviderRegistry } from '../ai-provider.registry'
 import { PrismaService } from '../../prisma/prisma.service'
@@ -10,13 +9,13 @@ import {
   ChatGptConnectFlow,
   type OpenBrowser,
 } from './chatgpt-connect-flow'
+import { CHATGPT_CORE_PROVIDERS } from '../chatgpt/chatgpt-core.providers'
 import { ChatGptConnectionStore } from '../chatgpt/chatgpt-connection.store'
+import { exchangeCode } from '../chatgpt/chatgpt-token-exchange'
 import { ChatGptController } from './chatgpt.controller'
 import { ChatGptDiagnostics } from '../chatgpt/chatgpt-diagnostics'
 import { ChatGptOAuthProvider } from '../chatgpt/chatgpt-oauth-provider'
 import { discoverOidcConfig } from '../chatgpt/chatgpt-oidc'
-import { ChatGptRefreshService } from '../chatgpt/chatgpt-refresh.service'
-import { exchangeCode, verifyIdentity } from '../chatgpt/chatgpt-token-exchange'
 
 /**
  * Local-only AI composition seam.
@@ -87,49 +86,7 @@ import { exchangeCode, verifyIdentity } from '../chatgpt/chatgpt-token-exchange'
   imports: [AiModule],
   controllers: [ChatGptController],
   providers: [
-    // One trail for the whole flow; every outbound call goes through its
-    // `wrapFetch`, so the shape of each OpenAI response is recorded.
-    { provide: ChatGptDiagnostics, useFactory: () => new ChatGptDiagnostics() },
-    {
-      provide: ChatGptConnectionStore,
-      useFactory: (prisma: PrismaService, config: ConfigService) =>
-        new ChatGptConnectionStore(
-          prisma,
-          config.getOrThrow<string>('AI_KEY_ENCRYPTION_SECRET'),
-        ),
-      inject: [PrismaService, ConfigService],
-    },
-    {
-      provide: ChatGptRefreshService,
-      useFactory: (
-        store: ChatGptConnectionStore,
-        diagnostics: ChatGptDiagnostics,
-      ) =>
-        new ChatGptRefreshService({
-          store,
-          discover: discoverOidcConfig,
-          // Looked up per call rather than captured, so the global the
-          // process actually has at that moment is the one used.
-          fetchImpl: diagnostics.wrapFetch((input, init) => fetch(input, init)),
-          verifyIdentity,
-        }),
-      inject: [ChatGptConnectionStore, ChatGptDiagnostics],
-    },
-    {
-      provide: ChatGptOAuthProvider,
-      useFactory: (
-        refresh: ChatGptRefreshService,
-        store: ChatGptConnectionStore,
-        diagnostics: ChatGptDiagnostics,
-      ) =>
-        new ChatGptOAuthProvider({
-          refresh,
-          store,
-          fetchImpl: diagnostics.wrapFetch((input, init) => fetch(input, init)),
-          diagnostics,
-        }),
-      inject: [ChatGptRefreshService, ChatGptConnectionStore, ChatGptDiagnostics],
-    },
+    ...CHATGPT_CORE_PROVIDERS,
     {
       provide: ChatGptConnectFlow,
       useFactory: (

@@ -67,6 +67,8 @@ export type AiByokSource = (typeof AiByokSource)[keyof typeof AiByokSource]
  */
 export const FeatureFlag = {
   SERVER_AI: 'SERVER_AI',
+  /** ChatGPT plan usage through the owner's server (hosted edition only). */
+  CHATGPT_PLAN: 'CHATGPT_PLAN',
 } as const
 export type FeatureFlag = (typeof FeatureFlag)[keyof typeof FeatureFlag]
 

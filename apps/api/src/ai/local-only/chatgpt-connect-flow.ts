@@ -1,5 +1,4 @@
 import { ForbiddenException, RequestTimeoutException } from '@nestjs/common'
-import { AiCategorizationMode } from '@wimm/shared'
 import type { PrismaService } from '../../prisma/prisma.service'
 import { type createAuthorizeRequest } from './chatgpt-authorize'
 import {
@@ -13,6 +12,7 @@ import type {
 } from '../chatgpt/chatgpt-connection.store'
 import type { DiagnosticsRecorder } from '../chatgpt/chatgpt-diagnostics'
 import type { OidcConfig } from '../chatgpt/chatgpt-oidc'
+import { ChatGptSignIn } from '../chatgpt/chatgpt-sign-in'
 import { type exchangeCode } from '../chatgpt/chatgpt-token-exchange'
 
 /**
@@ -206,6 +206,7 @@ export class ChatGptConnectFlow {
    * `local-only-ai.module.ts` wraps it in a lambda for the other two.
    */
   private readonly fetchImpl: typeof fetch
+  private readonly signIn: ChatGptSignIn
 
   constructor(private readonly deps: ChatGptConnectDeps) {
     const timeoutMs = deps.requestTimeoutMs ?? REQUEST_TIMEOUT_MS
@@ -215,6 +216,13 @@ export class ChatGptConnectFlow {
         ...init,
         signal: AbortSignal.timeout(timeoutMs),
       })
+    this.signIn = new ChatGptSignIn({
+      store: deps.store,
+      prisma: deps.prisma,
+      exchange: deps.exchange,
+      fetchImpl: this.fetchImpl,
+      diagnostics: deps.diagnostics,
+    })
   }
 
   /**
@@ -298,34 +306,14 @@ export class ChatGptConnectFlow {
         },
       )
 
-      const { accountLabel, ...credentials } = await this.deps.exchange({
+      return await this.signIn.complete(userId, {
         config,
         clientId,
         code,
         verifier: request.verifier,
         redirectUri: listener.redirectUri,
         nonce: request.nonce,
-        fetchImpl: this.fetchImpl,
       })
-      note?.record(
-        'exchange',
-        credentials.sharing ? 'ok' : 'error',
-        credentials.sharing
-          ? 'Tokens received and identity verified; plan usage granted'
-          : 'Tokens received and identity verified, but plan usage was NOT granted',
-        {
-          scopes: credentials.scopes,
-          expiresInSeconds: Math.round(
-            (credentials.expiresAt.getTime() - Date.now()) / 1000,
-          ),
-          refreshable: credentials.refreshToken !== null,
-          accountLabelPresent: accountLabel !== null,
-        },
-      )
-      await this.deps.store.save(userId, clientId, credentials, accountLabel)
-      await this.grantConsent(userId)
-      note?.record('connect', 'ok', 'Connection saved')
-      return await this.deps.store.status(userId)
     } catch (error) {
       // "You declined" is not "something failed", and neither is "nobody ever
       // came back". Each gets its own status and, for the timeout, its own
@@ -364,46 +352,7 @@ export class ChatGptConnectFlow {
    * audience and re-registering would invalidate every stored identity, and
    * the label lets the UI offer to reconnect the account the user had.
    */
-  async disconnect(userId: string): Promise<ChatGptConnectionStatus> {
-    await this.deps.store.clearTokens(userId)
-    await this.releaseConsent(userId)
-    return this.deps.store.status(userId)
-  }
-
-  /** `OFF` -> `BYOK`. Any other mode is the user's own choice; leave it. */
-  private async grantConsent(userId: string): Promise<void> {
-    await this.deps.prisma.user.updateMany({
-      where: { id: userId, aiCategorizationMode: AiCategorizationMode.OFF },
-      data: { aiCategorizationMode: AiCategorizationMode.BYOK },
-    })
-  }
-
-  /** Back to `OFF`, but only while no Anthropic key remains. */
-  /**
-   * Gives back only the consent `grantConsent` took.
-   *
-   * Symmetric with it, and both conditions are load-bearing:
-   *
-   * - `aiCategorizationMode: BYOK` -- `grantConsent` is careful to touch only
-   *   a mode of `OFF`, on the grounds that anything else is the user's own
-   *   choice. Without the same condition here, disconnecting forced `OFF`
-   *   over a deliberately chosen `SERVER`, and did so even when no ChatGPT
-   *   connection had ever existed: any authenticated local caller could flip
-   *   another setting through an endpoint that should have been a no-op.
-   *   `SERVER` is user-settable through `PATCH /users/me`, and by schema
-   *   design has a null `aiApiKeyEncrypted`, so the other guard never fired.
-   * - `aiApiKeyEncrypted: null` -- a user may hold an Anthropic key *and* a
-   *   ChatGPT connection. Disconnecting one must not switch AI off while the
-   *   other credential is still there.
-   */
-  private async releaseConsent(userId: string): Promise<void> {
-    await this.deps.prisma.user.updateMany({
-      where: {
-        id: userId,
-        aiCategorizationMode: AiCategorizationMode.BYOK,
-        aiApiKeyEncrypted: null,
-      },
-      data: { aiCategorizationMode: AiCategorizationMode.OFF },
-    })
+  disconnect(userId: string): Promise<ChatGptConnectionStatus> {
+    return this.signIn.disconnect(userId)
   }
 }

@@ -24,6 +24,14 @@
  * not left to rot. Whoever does that: the mechanism below is sound and
  * reusable; only the policy changed.
  *
+ * **Since 2026-12-18 the hosted root does offer plan usage**, by the
+ * owner's decision and on his responsibility, to users he grants the
+ * `CHATGPT_PLAN` flag (`ai/hosted-chatgpt/`). It reuses the shared code in
+ * `ai/chatgpt/`. What stays out of it, and what this check still enforces,
+ * is `ai/local-only/`: the loopback listener and browser sign-in, which on a
+ * server would bind a port and open a browser on the wrong machine. The
+ * desktop runs those and relays the result.
+ *
  * **Why build-level and not a runtime flag.** A runtime
  * `if (mode === 'local')` still compiles the provider into the hosted
  * binary. The point is that the code is not reachable there at all.

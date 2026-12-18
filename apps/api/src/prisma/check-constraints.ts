@@ -27,7 +27,7 @@ export const CHECK_CONSTRAINTS: readonly CheckConstraint[] = [
   { name: 'User_subscriptionPlan_check', table: 'User', column: 'subscriptionPlan', values: ['MONTHLY', 'ANNUAL', 'LIFETIME'], nullable: true },
   { name: 'User_aiCategorizationMode_check', table: 'User', column: 'aiCategorizationMode', values: ['OFF', 'SERVER', 'BYOK'], nullable: false },
   { name: 'User_aiByokSource_check', table: 'User', column: 'aiByokSource', values: ['ANTHROPIC_KEY', 'CHATGPT_PLAN'], nullable: true },
-  { name: 'UserFeatureFlag_flag_check', table: 'UserFeatureFlag', column: 'flag', values: ['SERVER_AI'], nullable: false },
+  { name: 'UserFeatureFlag_flag_check', table: 'UserFeatureFlag', column: 'flag', values: ['SERVER_AI', 'CHATGPT_PLAN'], nullable: false },
   { name: 'Source_type_check', table: 'Source', column: 'type', values: ['BANK_ACCOUNT', 'CREDIT_CARD', 'CASH', 'MANUAL'], nullable: false },
   { name: 'Category_type_check', table: 'Category', column: 'type', values: ['INCOME', 'EXPENSE'], nullable: false },
   { name: 'SystemCategorizationRule_kind_check', table: 'SystemCategorizationRule', column: 'kind', values: ['INCOME', 'EXPENSE'], nullable: false },

@@ -3,5 +3,6 @@
   "0001_add_transfers": "707a96a41109d04e41cc3bf0877d27db26e33375337c32e8fedf42073c769aa6",
   "0002_fix_card_due_dates": "adf3769192be745cd00f647e654fb5f1923f1f63eff8034457686bf52a1cdfb7",
   "0003_add_pluggy_bank_sync": "56c21f49c3d556d47089c626dcd3a783a90695fa1036ab43a10a76d86edae0dc",
-  "0004_add_invites_and_feature_flags": "2903660e44b0f68ad11dfb2956284c21d1e270b8a9e14b9cf32448308e1b9c93"
+  "0004_add_invites_and_feature_flags": "2903660e44b0f68ad11dfb2956284c21d1e270b8a9e14b9cf32448308e1b9c93",
+  "0005_add_chatgpt_plan_flag": "95b1324ece395cd2ab78bf28a7bcb00fc078cc07c19b7ce0eea9bca666a895a7"
 }

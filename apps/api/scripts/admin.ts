@@ -6,7 +6,7 @@
  *   docker exec -it <api-container> pnpm run admin invite create --flags=SERVER_AI --note="Mom"
  *
  * Commands:
- *   invite create [--flags=SERVER_AI] [--days=14] [--note=text]
+ *   invite create [--flags=SERVER_AI,CHATGPT_PLAN] [--days=14] [--note=text]
  *   invite list
  *   invite revoke --id=<id or prefix>        (unused invites only)
  *   flags list [--email=<email>]
@@ -37,7 +37,7 @@ function fail(message: string): never {
 }
 
 const USAGE = `usage:
-  admin invite create [--flags=SERVER_AI] [--days=14] [--note=text]
+  admin invite create [--flags=SERVER_AI,CHATGPT_PLAN] [--days=14] [--note=text]
   admin invite list
   admin invite revoke --id=<id or prefix>
   admin flags list [--email=<email>]
