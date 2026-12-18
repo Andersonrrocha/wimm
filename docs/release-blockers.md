@@ -94,6 +94,16 @@ build from before the model list was read. Now:
 - Still to confirm live: that the strict `json_schema` output format is
   accepted, and whether an `instructions` field is required.
 
+**Fourth live run (2026-12-18): Test connection passed.** `gpt-6-luna`
+answered over the stream with the strict `json_schema` format, no
+`instructions` field needed, `store: false` echoed back, and one valid
+suggestion parsed from the fictitious row (about 300 tokens). Every
+assumption on the checklist below held or was corrected above.
+- Diagnostics now leave out `safety_identifier`, `prompt_cache_key` and
+  `user`, and summarize the model catalog by its size.
+- **Left before this blocker closes:** one real import with ChatGPT
+  suggestions, checked in the preview.
+
 **Live-run checklist:**
 1. Connect.
 2. Press **Test connection**.

@@ -235,6 +235,44 @@ describe('ChatGptDiagnostics', () => {
       expect(diagnostics.list()[0]).toMatchObject({ step: 'http', outcome: 'error' })
     })
 
+    it('summarizes the plan model catalog by its size only', async () => {
+      const diagnostics = new ChatGptDiagnostics(silent())
+      const fetchImpl = diagnostics.wrapFetch(async () =>
+        new Response(
+          JSON.stringify({
+            models: [
+              { slug: 'gpt-6-luna', base_instructions: 'long text' },
+              { slug: 'gpt-6.3-astra', base_instructions: 'long text' },
+            ],
+          }),
+          { status: 200 },
+        ),
+      )
+      await fetchImpl('https://api.openai.com/v1/models')
+      expect(diagnostics.list()[0].detail?.body).toEqual({ modelCount: 2 })
+    })
+
+    it('never records the per-user identifiers a response echoes back', async () => {
+      const diagnostics = new ChatGptDiagnostics(silent())
+      const fetchImpl = diagnostics.wrapFetch(async () =>
+        new Response(
+          JSON.stringify({
+            model: 'gpt-6-luna',
+            safety_identifier: 'user-SECRETID',
+            prompt_cache_key: 'cache-SECRETKEY',
+            user: 'someone',
+          }),
+          { status: 200 },
+        ),
+      )
+      await fetchImpl('https://api.openai.com/v1/responses')
+      const recorded = JSON.stringify(diagnostics.list()[0].detail)
+      expect(recorded).toContain('gpt-6-luna')
+      expect(recorded).not.toContain('SECRETID')
+      expect(recorded).not.toContain('SECRETKEY')
+      expect(recorded).not.toContain('someone')
+    })
+
     it('summarizes a body that is not JSON by its size only', async () => {
       const diagnostics = new ChatGptDiagnostics(silent())
       const fetchImpl = diagnostics.wrapFetch(async () =>

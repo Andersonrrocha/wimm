@@ -51,6 +51,10 @@ const REDACTED_FIELDS = new Set([
   'client_secret',
   'registration_access_token',
   'email',
+  // Per-user identifiers OpenAI echoes back on a response.
+  'safety_identifier',
+  'prompt_cache_key',
+  'user',
   // JWK key material: public, but long and useless for diagnosis.
   'n',
   'e',
@@ -192,7 +196,13 @@ async function summarizeResponseBody(response: Response): Promise<unknown> {
     }
   }
   try {
-    return summarizeValue(JSON.parse(text), 0)
+    const parsed: unknown = JSON.parse(text)
+    // The plan's model catalog is long (instruction templates, plan lists);
+    // its ids are what diagnose anything, and the `models` event keeps them.
+    if (isModelCatalog(parsed)) {
+      return { modelCount: parsed.models.length }
+    }
+    return summarizeValue(parsed, 0)
   } catch {
     return { contentType, length: text.length }
   }
@@ -301,4 +311,12 @@ function scrubText(text: string, max: number): string {
   return scrubbed.length > max
     ? `${scrubbed.slice(0, max)}…(+${scrubbed.length - max})`
     : scrubbed
+}
+
+function isModelCatalog(value: unknown): value is { models: unknown[] } {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    Array.isArray((value as { models?: unknown }).models)
+  )
 }
