@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { EDITION } from '../shared/edition'
+import type { ChatGptHostedSignInResult } from '../shared/chatgpt-sign-in-protocol'
 import type { ExportResult, ProfileBackups } from '../shared/backup-protocol'
 import type {
   ApiMode,
@@ -165,6 +166,22 @@ const backups: BackupsApi = {
 
 // Absent in the hosted (login) package: it has no local profiles.
 if (EDITION === 'local') contextBridge.exposeInMainWorld('backups', backups)
+
+/**
+ * Hosted (login) package only: runs ChatGPT sign-in in the system browser
+ * and returns what `POST /ai/chatgpt/relay` needs (see
+ * `main/chatgpt-hosted-sign-in.ts`). The local package signs in through its
+ * embedded API.
+ */
+export type ChatGptSignInApi = {
+  start: (existingClientId: string | null) => Promise<ChatGptHostedSignInResult>
+}
+
+const chatgptSignIn: ChatGptSignInApi = {
+  start: (existingClientId) => ipcRenderer.invoke('chatgpt:hosted-sign-in', existingClientId),
+}
+
+if (EDITION === 'hosted') contextBridge.exposeInMainWorld('chatgptSignIn', chatgptSignIn)
 
 /**
  * The renderer's only way to reach the CSV column-mapping detection/apply

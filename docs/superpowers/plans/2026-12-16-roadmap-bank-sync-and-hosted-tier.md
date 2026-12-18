@@ -140,21 +140,15 @@ credit card), Sicredi (credit card), Banrisul (credit card).
      refused, valid code registers and grants `SERVER_AI`). Not verified: the
      packaged Electron app itself -- the Electron binary cannot be downloaded in
      the cloud session.
-   - **ChatGPT plan usage on the VPS is not built.** The sign-in redirect goes to a
-     loopback listener on the machine running the API, which on a VPS is not the
-     user's machine; the hosted flow needs the desktop to run the sign-in locally
-     and hand the tokens to the server. That is new design, on top of a flow that
-     has never run against the real OpenAI (release blocker 3) -- left for the
-     owner's AI session, as he asked. `verify-ai-hosted-composition.ts` stays until
-     then.
+   - **ChatGPT plan usage on the VPS: built 2026-12-18** (phase C below).
 
-Release blocker 3 (live OpenAI run) stays with the owner's next AI session.
+Release blocker 3 (live OpenAI run): closed 2026-12-18 (see `docs/release-blockers.md`).
 
 **ChatGPT plan usage — the order agreed on 2026-12-16:**
 - **A. Instrumentation.** Done 2026-12-16. The diagnostic trail plus the "Test
   connection" and "Copy diagnostics" buttons; see release blocker 3.
-- **B. Live run on the owner's machine.** Runs over Remote Control. The owner
-  signs in to the browser; the session reads the trail and fixes what it shows.
+- **B. Live run on the owner's machine.** Done 2026-12-18 on his Windows PC
+  (Remote Control was not available; he ran the app and pasted the trail).
 - **C. ChatGPT on the VPS.** Starts only after B, because it reuses the same
   sign-in.
   - The desktop runs the sign-in locally and hands the tokens to the server,
@@ -163,7 +157,20 @@ Release blocker 3 (live OpenAI run) stays with the owner's next AI session.
     on the VPS (mobile included) can use them.
   - Only the desktop can connect.
   - Gated by a new `CHATGPT_PLAN` flag, granted by invite.
-  - Proposed; not yet confirmed by the owner.
+  - Confirmed by the owner 2026-12-18; built the same day:
+    - API: `ai/hosted-chatgpt/` (routes `status`, `client`, `relay`, `test`,
+      `disconnect` under `/ai/chatgpt`). Every route but `disconnect` needs the
+      flag, and the provider is registered behind it. The relay accepts only a
+      `127.0.0.1` `/auth/callback` redirect. No diagnostics route on the server.
+    - Shared code moved to `ai/chatgpt/`; `ai/local-only/` keeps only the
+      loopback sign-in, and `verify-ai-hosted-composition.ts` still keeps it
+      out of the hosted root.
+    - Desktop (hosted package): main runs the browser sign-in
+      (`chatgpt-hosted-sign-in.ts`), the renderer relays the result. The
+      ChatGPT panel shows only with the flag; "Copy diagnostics" is local only.
+    - Not verified: a real sign-in through the hosted package against the VPS.
+    - To enable for someone: `pnpm run admin flags grant --email=… --flag=CHATGPT_PLAN`
+      (or `invite create --flags=CHATGPT_PLAN`).
 
 ---
 

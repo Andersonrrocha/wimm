@@ -16,11 +16,13 @@ import {
   readChatGptTest,
   shouldOfferRetry,
 } from '../../lib/chatgpt-connection-state'
+import { connectThroughServer } from '../../lib/chatgpt-hosted-connect'
 import { cn } from '../../lib/cn'
 import { dateFnsLocaleForLang } from '../../lib/date-fns-locale'
 import { formatDateTime } from '../../lib/dates'
 import {
   CHATGPT_STATUS_QUERY_KEY,
+  useChatGptAvailable,
   useChatGptStatus,
 } from '../../lib/use-chatgpt-status'
 import { Button } from '../ui/button'
@@ -110,6 +112,7 @@ export function ChatGptConnection({
   const { mode, refreshUser } = useAuth()
   const qc = useQueryClient()
   const isLocal = mode?.mode === 'local'
+  const available = useChatGptAvailable()
 
   const [failure, setFailure] = useState<ChatGptFailure>(NO_FAILURE)
   const [online, setOnline] = useState(() => navigator.onLine)
@@ -142,7 +145,11 @@ export function ChatGptConnection({
   // panel is saying.
   const connectMut = useMutation({
     mutationFn: async () => {
-      await apiClient.post('/ai/chatgpt/connect')
+      if (isLocal) {
+        await apiClient.post('/ai/chatgpt/connect')
+        return
+      }
+      await connectThroughServer(apiClient, window.chatgptSignIn)
     },
     onMutate: () => setFailure(NO_FAILURE),
     onSuccess: () => void settle(),
@@ -204,7 +211,7 @@ export function ChatGptConnection({
     errorCode: failure.errorCode,
   })
 
-  if (!isLocal) return null
+  if (!available) return null
   // Under `BYOK` this is one of the two credential sources and always shows.
   // Under any other mode it shows only when there is a live connection to
   // say something about -- see the doc comment.
@@ -317,14 +324,18 @@ export function ChatGptConnection({
           </Button>
         ) : null}
 
-        <Button
-          variant="subtle"
-          size="sm"
-          onClick={() => copyMut.mutate()}
-          disabled={copyMut.isPending}
-        >
-          {t('ai.chatgpt.diagnostics.copy')}
-        </Button>
+        {/* The server keeps no per-user trail (one ring per process would
+            mix users), so the hosted package has nothing to copy. */}
+        {isLocal ? (
+          <Button
+            variant="subtle"
+            size="sm"
+            onClick={() => copyMut.mutate()}
+            disabled={copyMut.isPending}
+          >
+            {t('ai.chatgpt.diagnostics.copy')}
+          </Button>
+        ) : null}
 
         {/* The rule itself, and why `retryable` alone is not it, are in
             `shouldOfferRetry`'s own doc comment -- it lives in
@@ -379,3 +390,4 @@ export function ChatGptConnection({
     </div>
   )
 }
+

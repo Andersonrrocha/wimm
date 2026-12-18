@@ -24,11 +24,13 @@ import {
   type LocalApiHandle,
 } from './local-api'
 import { forwardLocalApiRequest } from './local-api-bridge'
+import { runHostedChatGptSignIn } from './chatgpt-hosted-sign-in'
 import { applyCsvMapping, proposeCsvMapping } from './csv-mapping-bridge'
 import { resolveProfileSituation, type ProfileSituation } from './profile-lifecycle'
 import { quitAndInstallUpdate, setupAutoUpdater } from './updater'
 import type { ExportResult, ProfileBackups } from '../shared/backup-protocol'
 import type { ApiMode, LocalApiRequestPayload } from '../shared/local-api-protocol'
+import type { ChatGptHostedSignInResult } from '../shared/chatgpt-sign-in-protocol'
 import type { ProfileSummary, ProfilesSituationPayload } from '../shared/profile-protocol'
 import type {
   CsvMappingApplyResult,
@@ -297,6 +299,20 @@ function registerIpcHandlers(): void {
   ipcMain.handle('local-api:get-mode', (): ApiMode => {
     return localApiHandle ? { mode: 'local' } : { mode: 'hosted' }
   })
+
+  // Hosted (login) package only: the browser half of ChatGPT sign-in runs
+  // here, on the user's computer; the renderer relays the result to the
+  // server (`chatgpt-hosted-sign-in.ts`). The local package signs in through
+  // its embedded API instead and has no use for this channel.
+  if (EDITION === 'hosted') {
+    ipcMain.handle(
+      'chatgpt:hosted-sign-in',
+      (event, existingClientId: unknown): Promise<ChatGptHostedSignInResult> => {
+        assertTrustedSender(event, 'chatgpt:hosted-sign-in')
+        return runHostedChatGptSignIn(existingClientId)
+      },
+    )
+  }
 
   ipcMain.handle('local-api:request', (event, payload: LocalApiRequestPayload) => {
     assertTrustedSender(event, 'local-api:request')

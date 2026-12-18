@@ -27,11 +27,26 @@ export const CHATGPT_STATUS_QUERY_KEY = ['chatgpt-status']
  * Disabled outside local mode: `ChatGptController` is registered by
  * `LocalOnlyAiModule`, so in hosted mode the route does not exist.
  */
+/**
+ * Whether this user can use ChatGPT plan usage at all: always in the local
+ * package; in the hosted one only with the `CHATGPT_PLAN` flag the operator
+ * grants (the server refuses the routes without it).
+ */
+export function useChatGptAvailable(): boolean {
+  const { mode, state } = useAuth()
+  if (mode?.mode === 'local') return true
+  return (
+    mode?.mode === 'hosted' &&
+    state.status === 'authenticated' &&
+    state.user.featureFlags.includes('CHATGPT_PLAN')
+  )
+}
+
 export function useChatGptStatus(): UseQueryResult<ChatGptStatus> {
-  const { mode } = useAuth()
+  const available = useChatGptAvailable()
   return useQuery({
     queryKey: CHATGPT_STATUS_QUERY_KEY,
-    enabled: mode?.mode === 'local',
+    enabled: available,
     queryFn: async () => {
       const { data } = await apiClient.get<unknown>('/ai/chatgpt/status')
       return readChatGptStatus(data)

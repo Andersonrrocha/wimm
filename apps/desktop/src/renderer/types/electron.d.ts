@@ -1,5 +1,6 @@
 import type {
   BackupsApi,
+  ChatGptSignInApi,
   CsvMappingApi,
   LocalApi,
   ProfilesApi,
@@ -15,6 +16,8 @@ declare global {
     profiles: ProfilesApi
     backups: BackupsApi
     csvMapping: CsvMappingApi
+    /** Hosted (login) package only. */
+    chatgptSignIn?: ChatGptSignInApi
   }
 }
 
