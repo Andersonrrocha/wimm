@@ -18,6 +18,60 @@ ANDERSON  -  NR.  5112
 TOTAL DE GASTOS 12,50
 `
 
+// Fictitious names, merchants and amounts. A purchase abroad is followed by
+// its undated IOF and currency lines; the list breaks across a page.
+const ABROAD_AND_PAGE_BREAK_FIXTURE = `
+FATURA CARTÃO BANRISUL
+Data Documento 06/04/2026
+Vencimento 06/04/2026
+
+HISTÓRICO DE TRANSAÇÕES
+
+TITULAR - NR. 1234
+10/03 STREAMING SERVICE BR 82,50
+IOF SOBRE TRANSACAO NO EXTERIOR 2,88
+BRL 82,50 TX DÓLAR R$ 0,0000
+11/03 GAME STORE US 133,17
+IOF SOBRE TRANSACAO NO EXTERIOR 4,66
+USD 25,59 TX DÓLAR R$ 5,2037
+Continua...
+HISTÓRICO DE TRANSAÇÕES
+TITULAR - NR. 1234
+12/03 PADARIA EXEMPLO BR 10,00
+TOTAL DE GASTOS 233,21
+
+ADICIONAL - NR. 9876
+13/03 FARMACIA EXEMPLO BR 20,00
+TOTAL DE GASTOS 20,00
+
+ADICIONAL - NR. 9876
+14/03 MERCADO EXEMPLO BR 30,00
+TOTAL DE GASTOS 30,00
+`
+
+describe('parseBanrisulStatementFromText: purchases abroad and page breaks', () => {
+  const r = parseBanrisulStatementFromText(ABROAD_AND_PAGE_BREAK_FIXTURE)
+
+  it('imports each IOF as a charge dated and named after its purchase', () => {
+    const iofs = r.transactions.filter((t) => t.merchantRaw.startsWith('IOF'))
+    expect(iofs.map((t) => [t.merchantRaw, t.amount])).toEqual([
+      ['IOF SOBRE TRANSACAO NO EXTERIOR - STREAMING SERVICE', 2.88],
+      ['IOF SOBRE TRANSACAO NO EXTERIOR - GAME STORE US', 4.66],
+    ])
+    expect(iofs[0].transactionDate.toISOString().startsWith('2026-03-10')).toBe(true)
+    expect(iofs[1].transactionDate.toISOString().startsWith('2026-03-11')).toBe(true)
+  })
+
+  it('reads currency detail lines and page-break lines as nothing, without a warning', () => {
+    expect(r.warnings.filter((w) => w.code === 'line_parse_failed')).toEqual([])
+    expect(r.transactions).toHaveLength(7)
+  })
+
+  it('checks totals per card, across page breaks and repeated lists', () => {
+    expect(r.warnings).toEqual([])
+  })
+})
+
 describe('parseBanrisulStatementFromText', () => {
   it('parses two card sections with installment and non-installment lines', () => {
     const r = parseBanrisulStatementFromText(TWO_CARD_FIXTURE)

@@ -48,6 +48,15 @@ function isNoiseLine(line: string): boolean {
   if (t.length === 0) return true
   if (/^P[aá]g\.?\s*\d+/i.test(t)) return true
   if (/^[\s\-_=·.]+$/.test(t)) return true
+  // Page-break furniture inside a card's list: the "Continua..." footer and
+  // the section heading repeated at the top of the next page.
+  if (/^Continua\b/i.test(t)) return true
+  if (
+    stripAccents(t).toUpperCase().replace(/\s+/g, ' ') ===
+    stripAccents('HISTÓRICO DE TRANSAÇÕES').toUpperCase()
+  ) {
+    return true
+  }
   return false
 }
 

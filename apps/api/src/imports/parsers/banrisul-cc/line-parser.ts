@@ -155,3 +155,30 @@ export function parseBanrisulTransactionLine(line: string): BanrisulLineParseRes
     },
   }
 }
+
+const IOF_LINE = /^(IOF\b.*?)\s+(\d{1,3}(?:\.\d{3})*,\d{2})\s*$/i
+const FOREIGN_DETAIL_LINE = /^[A-Z]{3}\s+\d{1,3}(?:\.\d{3})*,\d{2}\s+TX\s+D[OÓ]LAR\b/i
+
+/**
+ * The IOF charged on a purchase abroad, printed under that purchase with no
+ * date of its own (e.g. `IOF SOBRE TRANSACAO NO EXTERIOR 2,88`). It is part
+ * of the card's total, so it is a charge to import, dated like the purchase.
+ */
+export function parseBanrisulIofLine(
+  line: string,
+): { label: string; amount: number } | null {
+  const m = IOF_LINE.exec(line.trim())
+  if (!m) return null
+  const amount = parseBrazilianAmount(m[2])
+  if (amount === null) return null
+  return { label: m[1].replace(/\s+/g, ' ').trim(), amount }
+}
+
+/**
+ * The currency detail printed under a purchase abroad
+ * (`USD 25,59 TX DÓLAR R$ 5,2037`): information about the line above, not
+ * a charge of its own.
+ */
+export function isBanrisulForeignDetailLine(line: string): boolean {
+  return FOREIGN_DETAIL_LINE.test(line.trim())
+}

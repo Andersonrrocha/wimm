@@ -8,7 +8,11 @@ import {
   extractBanrisulStatementBillingSnapshot,
   extractBanrisulStatementDate,
 } from './statement-date'
-import { parseBanrisulTransactionLine } from './line-parser'
+import {
+  isBanrisulForeignDetailLine,
+  parseBanrisulIofLine,
+  parseBanrisulTransactionLine,
+} from './line-parser'
 import { transactionDateFromDdMmAndYear } from './transaction-date'
 import { validateBanrisulSectionTotals } from './section-total-validation'
 
@@ -79,8 +83,28 @@ export function parseBanrisulStatementFromText(
       })
     }
 
+    // The purchase an undated IOF line belongs to: the last one parsed in
+    // this card's list.
+    let lastPurchase: BanrisulOrchestratedTransaction | null = null
     for (const rawLine of section.rawLines) {
       const parsed = parseBanrisulTransactionLine(rawLine)
+      if (!parsed.success && parsed.warning === 'missing_leading_date') {
+        if (isBanrisulForeignDetailLine(rawLine)) continue
+        const iof = parseBanrisulIofLine(rawLine)
+        if (iof !== null && lastPurchase !== null) {
+          transactions.push({
+            cardLast4: section.cardLast4,
+            transactionDate: lastPurchase.transactionDate,
+            // Named after its purchase, so two IOFs of the same amount on
+            // the same day stay two rows rather than one fingerprint.
+            merchantRaw: `${iof.label} - ${lastPurchase.merchantRaw}`,
+            amount: iof.amount,
+            rawLine,
+            confidence: lastPurchase.confidence,
+          })
+          continue
+        }
+      }
       if (!parsed.success) {
         warnings.push({
           code: 'line_parse_failed',
@@ -105,7 +129,7 @@ export function parseBanrisulStatementFromText(
         continue
       }
 
-      transactions.push({
+      lastPurchase = {
         cardLast4: section.cardLast4,
         transactionDate,
         merchantRaw: parsed.data.merchantRaw,
@@ -114,7 +138,8 @@ export function parseBanrisulStatementFromText(
         installmentTotal: parsed.data.installmentTotal,
         rawLine: parsed.data.rawLine,
         confidence: parsed.data.confidence,
-      })
+      }
+      transactions.push(lastPurchase)
 
       if (parsed.data.invalidInstallmentIgnored) {
         warnings.push({

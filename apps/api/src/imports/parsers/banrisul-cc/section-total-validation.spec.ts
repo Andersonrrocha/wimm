@@ -73,4 +73,43 @@ describe('validateBanrisulSectionTotals', () => {
     expect(w[0].code).toBe('section_total_mismatch')
     expect(w[0].actualTotal).toBe(0)
   })
+
+  it('compares a card split across pages against its one declared total', () => {
+    const w = validateBanrisulSectionTotals(
+      [
+        { cardLast4: '1234', declaredTotal: undefined },
+        { cardLast4: '1234', declaredTotal: 30 },
+      ],
+      [
+        { cardLast4: '1234', amount: 10 },
+        { cardLast4: '1234', amount: 20 },
+      ],
+    )
+    expect(w).toEqual([])
+  })
+
+  it('sums the declared totals of two lists with the same last four digits', () => {
+    const w = validateBanrisulSectionTotals(
+      [
+        { cardLast4: '9876', declaredTotal: 20 },
+        { cardLast4: '9876', declaredTotal: 30 },
+      ],
+      [
+        { cardLast4: '9876', amount: 20 },
+        { cardLast4: '9876', amount: 30 },
+      ],
+    )
+    expect(w).toEqual([])
+  })
+
+  it('reports a card once, as missing a total, only when no list of it declares one', () => {
+    const w = validateBanrisulSectionTotals(
+      [
+        { cardLast4: '1234', declaredTotal: undefined },
+        { cardLast4: '1234', declaredTotal: undefined },
+      ],
+      [{ cardLast4: '1234', amount: 10 }],
+    )
+    expect(w.map((x) => x.code)).toEqual(['missing_declared_total'])
+  })
 })
