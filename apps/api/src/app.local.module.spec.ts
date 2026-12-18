@@ -308,7 +308,7 @@ describe('AppLocalModule (behavioral, boots the real local composition root)', (
           refreshToken: 'spec-refresh-token',
           idToken: 'spec-id-token',
           // Comfortably outside the refresh service's expiry skew, so no
-          // rotation is attempted and the stubbed fetch sees exactly one call.
+          // rotation is attempted and no refresh call reaches the stubbed fetch.
           expiresAt: new Date(Date.now() + 3_600_000),
           scopes: 'openid offline_access chatgpt.tokens.use.direct',
           subject: 'sub-1',
@@ -346,10 +346,22 @@ describe('AppLocalModule (behavioral, boots the real local composition root)', (
           urls.push(String(input))
           const request = init as RequestInit | undefined
           authorizations.push(new Headers(request?.headers).get('authorization'))
+          // The provider first reads the plan's own model catalog.
+          if (String(input).endsWith('/v1/models')) {
+            return new Response(
+              JSON.stringify({
+                models: [{ slug: 'gpt-6-luna', visibility: 'list', supported_in_api: true }],
+              }),
+              { status: 200 },
+            )
+          }
           // Answer with a candidate id taken from the prompt itself. A made-up
           // id would be dropped by `mapSuggestions`, so a suggestion arriving
           // on the row proves the real candidate list made the round trip.
-          const prompt = String(JSON.parse(String(request?.body ?? '{}')).input ?? '')
+          const body = JSON.parse(String(request?.body ?? '{}')) as {
+            input?: Array<{ content?: Array<{ text?: string }> }>
+          }
+          const prompt = body.input?.[0]?.content?.[0]?.text ?? ''
           const categoryId = /^- ([^:\n]+): /m.exec(prompt)?.[1]
           return new Response(
             JSON.stringify({
@@ -367,8 +379,11 @@ describe('AppLocalModule (behavioral, boots the real local composition root)', (
           .preview(userId, sourceId, csvFile())
 
         // The ChatGPT provider, and nothing else, was asked.
-        expect(urls).toEqual(['https://api.openai.com/v1/responses'])
-        expect(authorizations).toEqual([`Bearer ${ACCESS_TOKEN}`])
+        expect(urls).toEqual([
+          'https://api.openai.com/v1/models',
+          'https://api.openai.com/v1/responses',
+        ])
+        expect(authorizations).toEqual([`Bearer ${ACCESS_TOKEN}`, `Bearer ${ACCESS_TOKEN}`])
 
         // ...and its answer reached the preview row.
         expect(preview.rows).toHaveLength(2)
