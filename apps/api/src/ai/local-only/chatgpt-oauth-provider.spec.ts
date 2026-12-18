@@ -74,11 +74,12 @@ const MODEL_LIST = () =>
   json(200, {
     object: 'list',
     data: [
-      { id: 'gpt-5.5' },
-      { id: 'gpt-5.5-mini' },
-      { id: 'gpt-5.5-nano' },
-      { id: 'gpt-5.5-codex' },
-      { id: 'gpt-5.5-codex-mini' },
+      { id: 'gpt-6.3-astra' },
+      { id: 'gpt-reserve', visibility: 'hide' },
+      { id: 'gpt-6.2-sol' },
+      { id: 'gpt-6-luna' },
+      { id: 'gpt-5.6-luna' },
+      { id: 'codex-auto-review' },
       { id: 'text-embedding-3-small' },
     ],
   })
@@ -260,12 +261,22 @@ describe('ChatGptOAuthProvider', () => {
       expect(calls[0]!.init.signal).toBeInstanceOf(AbortSignal)
     })
 
-    it('puts the shared prompt in the input, without naming a tool this request does not have', async () => {
+    it('puts the shared prompt in one user message, without naming a tool this request does not have', async () => {
       const { provider, calls } = build()
 
       await run(provider)
 
-      const input = calls[0]!.body.input as string
+      // Plan usage takes `input` only as a list, and no system-role items.
+      const items = calls[0]!.body.input as Array<{
+        type: string
+        role: string
+        content: Array<{ type: string; text: string }>
+      }>
+      expect(items).toHaveLength(1)
+      expect(items[0]).toMatchObject({ type: 'message', role: 'user' })
+      expect(items[0].content).toHaveLength(1)
+      expect(items[0].content[0].type).toBe('input_text')
+      const input = items[0].content[0].text
       expect(input).toContain('- cat-groceries: Groceries')
       expect(input).toContain('- cat-transport: Transport')
       expect(input).toContain('0. amount=123.45 description="Mercado Livre"')
@@ -839,14 +850,14 @@ describe('ChatGptOAuthProvider', () => {
         stage: 'response',
         status: 200,
         code: null,
-        requestedModel: 'gpt-5.5-codex-mini',
+        requestedModel: 'gpt-6-luna',
         model: 'gpt-5.5-nano-2026-01-01',
       })
       expect(typeof result.latencyMs).toBe('number')
       // Same body an import sends: model, store:false, strict schema.
       expect(calls).toHaveLength(1)
       expect(calls[0].body).toMatchObject({
-        model: 'gpt-5.5-codex-mini',
+        model: 'gpt-6-luna',
         store: false,
         stream: true,
         text: { format: { type: 'json_schema', strict: true } },
@@ -983,7 +994,7 @@ describe('ChatGptOAuthProvider', () => {
       expect(calls[0].body).not.toHaveProperty('temperature')
     })
 
-    it("runs on the lightest Codex model in the account's list, read once and reused", async () => {
+    it("runs on the lightest model in the account's list, read once and reused", async () => {
       const { provider, calls, modelCalls } = build({
         tokens: [TOKEN_A, TOKEN_A],
         responses: [goodAnswer(), goodAnswer()],
@@ -991,14 +1002,14 @@ describe('ChatGptOAuthProvider', () => {
       await run(provider)
       await run(provider)
       expect(calls.map((call) => call.body.model)).toEqual([
-        'gpt-5.5-codex-mini',
-        'gpt-5.5-codex-mini',
+        'gpt-6-luna',
+        'gpt-6-luna',
       ])
       expect(modelCalls).toHaveLength(1)
       expect(authorizationOf(modelCalls[0])).toBe(`Bearer ${TOKEN_A}`)
     })
 
-    it('falls back to the known Codex models when the list cannot be read, and asks again next time', async () => {
+    it('falls back to the known plan models when the list cannot be read', async () => {
       const { provider, calls, modelCalls } = build({
         tokens: [TOKEN_A, TOKEN_A],
         responses: [goodAnswer(), goodAnswer()],
@@ -1096,7 +1107,7 @@ describe('ChatGptOAuthProvider', () => {
       })
       await expect(provider.testConnection(USER)).resolves.toMatchObject({
         ok: true,
-        requestedModel: 'gpt-5.5-codex-mini',
+        requestedModel: 'gpt-6-luna',
         model: 'gpt-5.5-nano-2026',
       })
     })
@@ -1120,14 +1131,16 @@ describe('ChatGptOAuthProvider', () => {
       await expect(run(provider)).resolves.toEqual(GOOD_RESULT)
       await expect(run(provider)).resolves.toEqual(GOOD_RESULT)
       expect(calls.map((call) => call.body.model)).toEqual([
-        'gpt-5.5-codex-mini',
-        KNOWN_PLAN_MODELS[0],
-        KNOWN_PLAN_MODELS[0],
+        'gpt-6-luna',
+        'gpt-5.6-luna',
+        'gpt-5.6-luna',
       ])
     })
 
     it('stops after MAX_MODEL_ATTEMPTS refusals with a plain message', async () => {
+      const many = Array.from({ length: 10 }, (_, n) => ({ id: `gpt-${n}-luna` }))
       const { provider, calls } = build({
+        models: () => json(200, { data: many }),
         responses: Array.from({ length: MAX_MODEL_ATTEMPTS }, outsideCatalog),
       })
       await expect(run(provider)).rejects.toMatchObject({

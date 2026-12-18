@@ -80,8 +80,19 @@ build from before the model list was read. Now:
   Codex ids.
 - A `model_not_found` 400 moves to the next candidate, up to six, and the
   refused model is not tried again. The accepted model is reused for six hours.
-- Still to confirm live: which ids `/v1/models` returns for a plan token, and
-  that a Codex model accepts the strict `json_schema` output format.
+
+**Third live run (2026-12-18):**
+- `GET /v1/models` with a plan token returns the plan's Codex catalog as
+  `{ models: [{ slug, visibility, supported_in_api, priority, ... }] }`, in
+  priority order. Ids outside it (all the guessed `*-codex*` ids) are refused.
+  The catalog's light tier is `luna` (for example `gpt-6-luna`).
+- A model from the catalog was accepted, then the body was refused with
+  "Input must be a list": `input` has to be a list of items.
+- Now: candidates come from the catalog alone (`luna`/`nano`/`mini`/`lite`
+  first), with the observed `luna` ids only as a fallback, and `input` is one
+  user message.
+- Still to confirm live: that the strict `json_schema` output format is
+  accepted, and whether an `instructions` field is required.
 
 **Live-run checklist:**
 1. Connect.

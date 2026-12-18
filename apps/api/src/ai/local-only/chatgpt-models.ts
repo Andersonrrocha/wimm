@@ -6,34 +6,24 @@
  * model available is the right one for categorization -- the same trade the
  * Anthropic provider makes with Haiku.
  *
- * The first live run showed that a ChatGPT plan token reaches only the Codex
- * catalog: `gpt-5-mini` was refused with `model_not_found` /
- * `model_not_in_accessible_catalog` ("not supported when using Codex with a
- * ChatGPT account"). So Codex models are tried first, and the provider moves
- * down this ordered list when a model is refused that way.
+ * A ChatGPT plan token reaches only the Codex catalog, and `GET /v1/models`
+ * with that token returns exactly that catalog, as
+ * `{ models: [{ slug, visibility, supported_in_api, priority, ... }] }` in
+ * priority order (live run, 2026-12-18). Ids outside it are refused with
+ * `model_not_found` / `model_not_in_accessible_catalog`.
  *
- * The order is read off the model id, since lists carry no prices: a small
- * Codex model (`-mini`/`-nano`), then any other Codex model, then other
- * `nano`, then other `mini`, then the rest, with `-max` variants last. Models
- * that are not general text models (embeddings, audio, images, realtime,
- * moderation, search) are never chosen.
+ * The order is read off the id, since the list carries no prices: the small
+ * tiers (`luna`, `nano`, `mini`, `lite`) first, then the rest, `-max`
+ * variants last, keeping the account's order within each. Models that are
+ * not general text models (embeddings, audio, images, realtime, moderation,
+ * search) and Codex's own helper models are never chosen.
  */
 
 /**
- * Codex-catalog ids known when this was written, tried after whatever the
- * account's own list offers in the same rank. Not authoritative: the list
- * the account returns, and the refusals, decide.
+ * Ids seen in a plan's catalog on 2026-12-18, tried only when the account's
+ * list cannot be read. The list, when there is one, decides.
  */
-export const KNOWN_PLAN_MODELS: readonly string[] = [
-  'gpt-5.1-codex-mini',
-  'gpt-5-codex-mini',
-  'gpt-5.2-codex',
-  'gpt-5.1-codex',
-  'gpt-5-codex',
-  'gpt-5.2',
-  'gpt-5.1',
-  'gpt-5',
-]
+export const KNOWN_PLAN_MODELS: readonly string[] = ['gpt-6-luna', 'gpt-5.6-luna']
 
 /** How many models one request may try before giving up. */
 export const MAX_MODEL_ATTEMPTS = 6
@@ -50,6 +40,7 @@ const NOT_TEXT = [
   'moderation',
   'search',
   'computer-use',
+  'auto-review',
 ]
 
 /**
@@ -78,8 +69,10 @@ export function parseModelIds(body: unknown): string[] {
       slug?: unknown
       visible?: unknown
       visibility?: unknown
+      supported_in_api?: unknown
     }
     if (model.visible === false) continue
+    if (model.supported_in_api === false) continue
     if (
       typeof model.visibility === 'string' &&
       ['hidden', 'hide', 'none'].includes(model.visibility.toLowerCase())
@@ -98,10 +91,9 @@ export function parseModelIds(body: unknown): string[] {
 }
 
 /**
- * The models to try, in order: the account's listed ids and
- * `KNOWN_PLAN_MODELS`, ranked as described above (listed ids first within a
- * rank), without non-text models or any id in `skip`, at most
- * `MAX_MODEL_ATTEMPTS` long.
+ * The models to try, in order: the account's listed ids, or
+ * `KNOWN_PLAN_MODELS` when it listed none, ranked as described above,
+ * without non-text models or any id in `skip`, at most `MAX_MODEL_ATTEMPTS`.
  */
 export function rankModelCandidates(
   listed: readonly string[],
@@ -109,23 +101,21 @@ export function rankModelCandidates(
 ): string[] {
   const rank = (id: string): number => {
     const lower = id.toLowerCase()
-    if (lower.includes('max')) return 5
-    const codex = lower.includes('codex')
-    const small = lower.includes('nano') || lower.includes('mini')
-    if (codex && small) return 0
-    if (codex) return 1
-    if (lower.includes('nano')) return 2
-    if (lower.includes('mini')) return 3
-    return 4
+    if (lower.includes('max')) return 2
+    if (['luna', 'nano', 'mini', 'lite'].some((tier) => lower.includes(tier))) {
+      return 0
+    }
+    return 1
   }
+  const source = listed.length > 0 ? listed : KNOWN_PLAN_MODELS
   const pool: string[] = []
-  for (const id of [...listed, ...KNOWN_PLAN_MODELS]) {
+  for (const id of source) {
     const lower = id.toLowerCase()
     if (NOT_TEXT.some((word) => lower.includes(word))) continue
     if (skip.has(id) || pool.includes(id)) continue
     pool.push(id)
   }
-  // `sort` is stable, so equal ranks keep pool order: listed before known.
+  // Equal ranks keep the account's order, which is its priority order.
   return pool
     .map((id, order) => ({ id, order, rank: rank(id) }))
     .sort((a, b) => a.rank - b.rank || a.order - b.order)

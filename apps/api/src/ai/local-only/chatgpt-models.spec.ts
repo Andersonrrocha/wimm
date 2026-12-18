@@ -29,28 +29,57 @@ describe('parseModelIds', () => {
     expect(parseModelIds({ data: 'x' })).toEqual([])
     expect(parseModelIds([{ id: 'x' }])).toEqual([])
   })
+
+  it('reads the plan catalog shape and skips hidden or API-unsupported models', () => {
+    expect(
+      parseModelIds({
+        models: [
+          { slug: 'gpt-6-luna', visibility: 'list', supported_in_api: true },
+          { slug: 'gpt-reserve', visibility: 'hide', supported_in_api: true },
+          { slug: 'gpt-old', visibility: 'list', supported_in_api: false },
+        ],
+      }),
+    ).toEqual(['gpt-6-luna'])
+  })
 })
 
 describe('rankModelCandidates', () => {
-  it('puts small Codex models first, then Codex, nano, mini, the rest, and -max last', () => {
-    expect(
-      rankModelCandidates(
-        ['gpt-5.5', 'gpt-5.5-codex-max', 'gpt-5.5-mini', 'gpt-5.5-nano', 'gpt-5.5-codex', 'gpt-5.5-codex-mini'],
-      ).slice(0, 5),
-    ).toEqual(['gpt-5.5-codex-mini', 'gpt-5.1-codex-mini', 'gpt-5-codex-mini', 'gpt-5.5-codex', 'gpt-5.2-codex'])
+  // The catalog a plan token returned on 2026-12-18, in its priority order.
+  const CATALOG = [
+    'gpt-6.3-astra',
+    'gpt-6.2-astra',
+    'gpt-6.2-sol',
+    'gpt-6.1-terra',
+    'gpt-6.1-sol',
+    'gpt-6-astra',
+    'gpt-6-sol',
+    'gpt-6-luna',
+    'gpt-5.6-luna',
+  ]
+
+  it('puts the small tiers first, keeping the account order within a rank', () => {
+    expect(rankModelCandidates(CATALOG).slice(0, 3)).toEqual([
+      'gpt-6-luna',
+      'gpt-5.6-luna',
+      'gpt-6.3-astra',
+    ])
+    expect(rankModelCandidates(['gpt-x', 'gpt-x-mini', 'gpt-x-nano'])).toEqual([
+      'gpt-x-mini',
+      'gpt-x-nano',
+      'gpt-x',
+    ])
   })
 
-  it("keeps the account's ids ahead of the known ones within a rank", () => {
-    expect(rankModelCandidates(['gpt-6-codex-mini'])[0]).toBe('gpt-6-codex-mini')
+  it('puts -max variants last', () => {
+    expect(rankModelCandidates(['gpt-x-max', 'gpt-x'])).toEqual(['gpt-x', 'gpt-x-max'])
   })
 
-  it('falls back to the known Codex ids when the account lists nothing', () => {
-    expect(rankModelCandidates([])).toEqual(
-      KNOWN_PLAN_MODELS.slice(0, MAX_MODEL_ATTEMPTS),
-    )
+  it('uses the known plan ids only when the account lists nothing', () => {
+    expect(rankModelCandidates([])).toEqual([...KNOWN_PLAN_MODELS])
+    expect(rankModelCandidates(['gpt-6.2-sol'])).toEqual(['gpt-6.2-sol'])
   })
 
-  it('leaves out refused models, duplicates and models that are not general text models', () => {
+  it('leaves out refused models, duplicates, helpers and non-text models', () => {
     const ranked = rankModelCandidates(
       [
         'text-embedding-3-small',
@@ -58,18 +87,17 @@ describe('rankModelCandidates', () => {
         'gpt-4o-mini-transcribe',
         'gpt-image-1-mini',
         'gpt-realtime-mini',
-        'gpt-5.1-codex-mini',
+        'codex-auto-review',
+        'gpt-6-luna',
+        'gpt-6-luna',
+        'gpt-5.6-luna',
       ],
-      new Set(['gpt-5-codex-mini']),
+      new Set(['gpt-6-luna']),
     )
-    expect(ranked[0]).toBe('gpt-5.1-codex-mini')
-    expect(ranked).not.toContain('gpt-5-codex-mini')
-    expect(ranked.filter((id) => id === 'gpt-5.1-codex-mini')).toHaveLength(1)
-    expect(ranked.some((id) => /embedding|tts|transcribe|image|realtime/.test(id))).toBe(false)
+    expect(ranked).toEqual(['gpt-5.6-luna'])
   })
 
   it('never returns more than MAX_MODEL_ATTEMPTS', () => {
-    const many = Array.from({ length: 20 }, (_, n) => `gpt-${n}-codex-mini`)
-    expect(rankModelCandidates(many)).toHaveLength(MAX_MODEL_ATTEMPTS)
+    expect(rankModelCandidates(CATALOG)).toHaveLength(MAX_MODEL_ATTEMPTS)
   })
 })

@@ -497,7 +497,20 @@ export class ChatGptOAuthProvider implements AiProvider {
         model,
         store: false,
         stream: true,
-        input: buildPrompt(transactions, candidates, SUBMIT_INSTRUCTION),
+        // Plan usage takes `input` only as a list of items ("Input must be
+        // a list"), and refuses system-role items: one user message.
+        input: [
+          {
+            type: 'message',
+            role: 'user',
+            content: [
+              {
+                type: 'input_text',
+                text: buildPrompt(transactions, candidates, SUBMIT_INSTRUCTION),
+              },
+            ],
+          },
+        ],
         text: {
           format: {
             type: 'json_schema',
@@ -578,8 +591,8 @@ export class ChatGptOAuthProvider implements AiProvider {
   /**
    * The models to try, in order (`chatgpt-models.ts`). A model the plan has
    * accepted is reused alone for `MODEL_CACHE_MS`; otherwise the ranking is
-   * rebuilt from `GET /v1/models` with the user's own token plus the known
-   * Codex ids, leaving out models the plan already refused.
+   * rebuilt from `GET /v1/models` with the user's own token (the plan's
+   * catalog), leaving out models the plan already refused.
    */
   private async modelCandidates(token: string): Promise<string[]> {
     if (
