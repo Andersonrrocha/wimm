@@ -13,26 +13,32 @@ import type {
 import type { ChatGptConnectionStore } from './chatgpt-connection.store'
 import type { DiagnosticsRecorder } from './chatgpt-diagnostics'
 import {
+  FALLBACK_MODEL,
+  parseModelIds,
+  pickCheapestModel,
+} from './chatgpt-models'
+import { looksLikeEventStream, parseResponseStream } from './chatgpt-stream'
+import {
   ChatGptRefreshRetryableError,
   type ChatGptRefreshService,
 } from './chatgpt-refresh.service'
 
 const RESPONSES_URL = 'https://api.openai.com/v1/responses'
 
-/**
- * A single model id, not a setting. Plan usage draws on the user's own
- * allowance, so this is a small, cheap model on purpose -- the same trade the
- * Anthropic provider makes with Haiku. If plan sharing exposes a different set
- * of models, this is the one line that changes.
- */
-const MODEL = 'gpt-5-mini'
+const MODELS_URL = 'https://api.openai.com/v1/models'
 
 /**
- * Twice the Anthropic provider's figure. The visible answer is the same size,
- * but a reasoning model spends part of this same budget thinking, and a cap hit
- * mid-answer leaves truncated JSON that cannot be parsed.
+ * How long the model chosen from the account's list is reused before the
+ * list is read again. A refused request drops it at once.
  */
-const MAX_OUTPUT_TOKENS = 8000
+const MODEL_CACHE_MS = 6 * 60 * 60 * 1000
+
+/*
+ * No `max_output_tokens`: plan usage rejects it (OpenAI's "Sign in with
+ * ChatGPT" preview limitations list it as unsupported, with `temperature`,
+ * `top_p`, `metadata`, `user` and others). The structured-output schema
+ * bounds the answer instead.
+ */
 
 /** Bounds the request, so a call that never settles cannot hold an import open. */
 const REQUEST_TIMEOUT_MS = 60_000
@@ -226,7 +232,8 @@ export interface ChatGptConnectionTest {
   message: string
   status: number | null
   code: string | null
-  requestedModel: string
+  /** The model chosen from the account's list, when one was. */
+  requestedModel: string | null
   model: string | null
   latencyMs: number
 }
@@ -291,6 +298,7 @@ export class ChatGptOAuthProvider implements AiProvider {
   private readonly store: ChatGptOAuthProviderDeps['store']
   private readonly fetchImpl: typeof fetch
   private readonly diagnostics: DiagnosticsRecorder | undefined
+  private cachedModel: { id: string; at: number } | null = null
 
   constructor(deps: ChatGptOAuthProviderDeps) {
     this.refresh = deps.refresh
@@ -348,7 +356,7 @@ export class ChatGptOAuthProvider implements AiProvider {
         this.diagnostics?.record(
           'categorize',
           'ok',
-          `${outcome.model ?? MODEL} answered for ${args.transactions.length} row(s)`,
+          `${outcome.model ?? 'ChatGPT'} answered for ${args.transactions.length} row(s)`,
         )
         return mapSuggestions(outcome.suggestions, args.candidates)
     }
@@ -371,7 +379,7 @@ export class ChatGptOAuthProvider implements AiProvider {
     ): ChatGptConnectionTest => {
       const result = {
         ...partial,
-        requestedModel: MODEL,
+        requestedModel: this.cachedModel?.id ?? null,
         latencyMs: Date.now() - started,
       }
       this.diagnostics?.record(
@@ -468,10 +476,15 @@ export class ChatGptOAuthProvider implements AiProvider {
       return this.skip('token', 'No usable access token could be had just now.')
     }
 
+    const model = await this.resolveModel(token)
+
+    // `store: false` and `stream: true` are both required for plan usage.
+    // `store: false` is also a privacy property here: the body holds
+    // transaction descriptions and amounts.
     const body = JSON.stringify({
-      model: MODEL,
+      model,
       store: false,
-      max_output_tokens: MAX_OUTPUT_TOKENS,
+      stream: true,
       input: buildPrompt(transactions, candidates, SUBMIT_INSTRUCTION),
       text: {
         format: {
@@ -522,13 +535,15 @@ export class ChatGptOAuthProvider implements AiProvider {
       code = response.ok ? null : await readErrorCode(response)
     }
 
-    if (!response.ok) return this.fail(failure(response.status, code))
+    if (!response.ok) {
+      // A refusal may mean the chosen model is not offered any more; read
+      // the list again next time rather than repeating it for hours.
+      this.cachedModel = null
+      return this.fail(failure(response.status, code))
+    }
 
-    let data: unknown
-    try {
-      data = await response.json()
-    } catch {
-      // `json()` on a malformed body quotes its first characters.
+    const answer = await readAnswer(response)
+    if (answer.kind === 'unreadable') {
       return this.fail(
         new ChatGptRequestError('ChatGPT response could not be parsed.', {
           status: response.status,
@@ -537,22 +552,69 @@ export class ChatGptOAuthProvider implements AiProvider {
         }),
       )
     }
-    const model = responseModel(data)
+    if (answer.kind === 'failed') {
+      // An error delivered inside the stream, on an HTTP 200.
+      this.cachedModel = null
+      return this.fail(failure(response.status, answer.code))
+    }
+    const answeredModel = responseModel(answer.data) ?? model
 
-    const text = outputText(data)
+    const text = answer.text
     if (text === null) {
-      return this.noOutput('ChatGPT response had no output text', model)
+      return this.noOutput('ChatGPT response had no output text', answeredModel)
     }
     let parsed: unknown
     try {
       parsed = JSON.parse(text)
     } catch {
-      return this.noOutput('ChatGPT output text was not valid JSON', model)
+      return this.noOutput('ChatGPT output text was not valid JSON', answeredModel)
     }
     if (typeof parsed !== 'object' || parsed === null) {
-      return this.noOutput('ChatGPT output text was not a JSON object', model)
+      return this.noOutput('ChatGPT output text was not a JSON object', answeredModel)
     }
-    return { kind: 'answered', suggestions: parsed as RawSuggestions, model }
+    return {
+      kind: 'answered',
+      suggestions: parsed as RawSuggestions,
+      model: answeredModel,
+    }
+  }
+
+  /**
+   * The cheapest text model the signed-in account offers
+   * (`chatgpt-models.ts`), from `GET /v1/models` with the user's own token,
+   * reused for `MODEL_CACHE_MS`. When the list cannot be read or offers
+   * nothing usable, `FALLBACK_MODEL` -- and the list is tried again next time.
+   */
+  private async resolveModel(token: string): Promise<string> {
+    if (
+      this.cachedModel !== null &&
+      Date.now() - this.cachedModel.at < MODEL_CACHE_MS
+    ) {
+      return this.cachedModel.id
+    }
+    let ids: string[] = []
+    try {
+      const response = await this.fetchImpl(MODELS_URL, {
+        method: 'GET',
+        headers: { authorization: `Bearer ${token}` },
+        redirect: 'error',
+      })
+      if (response.ok) ids = parseModelIds(await response.json())
+    } catch {
+      // Recorded by the diagnostic fetch wrapper; fall back below.
+    }
+    const chosen = pickCheapestModel(ids)
+    this.diagnostics?.record(
+      'models',
+      chosen === null ? 'error' : 'ok',
+      chosen === null
+        ? `No usable model in the account's list; using ${FALLBACK_MODEL}`
+        : `Using ${chosen}, the cheapest of ${ids.length} listed`,
+      { available: ids },
+    )
+    if (chosen === null) return FALLBACK_MODEL
+    this.cachedModel = { id: chosen, at: Date.now() }
+    return chosen
   }
 
   private skip(stage: SkipStage, message: string): RunOutcome {
@@ -665,6 +727,42 @@ function failure(status: number, code: string | null): ChatGptRequestError {
  * top level is what the official SDKs add for convenience. Both are read, so
  * this does not depend on which one the endpoint returns.
  */
+type Answer =
+  | { kind: 'unreadable' }
+  | { kind: 'failed'; code: string | null }
+  | { kind: 'read'; data: unknown; text: string | null }
+
+/**
+ * A successful response's answer, streamed (`chatgpt-stream.ts`) or, should
+ * the API ever answer a plan request with one JSON body, not.
+ */
+async function readAnswer(response: Response): Promise<Answer> {
+  let raw: string
+  try {
+    raw = await response.text()
+  } catch {
+    return { kind: 'unreadable' }
+  }
+  if (looksLikeEventStream(response.headers.get('content-type') ?? '', raw)) {
+    const streamed = parseResponseStream(raw)
+    if (streamed.failure !== null) {
+      return { kind: 'failed', code: streamed.failure.code }
+    }
+    const text =
+      outputText(streamed.response) ??
+      (streamed.deltaText === '' ? null : streamed.deltaText)
+    return { kind: 'read', data: streamed.response, text }
+  }
+  let data: unknown
+  try {
+    data = JSON.parse(raw)
+  } catch {
+    // Never quoted: a malformed body is not ours to repeat.
+    return { kind: 'unreadable' }
+  }
+  return { kind: 'read', data, text: outputText(data) }
+}
+
 /** The model the Responses API says it ran, when it says one. */
 function responseModel(data: unknown): string | null {
   if (typeof data !== 'object' || data === null) return null

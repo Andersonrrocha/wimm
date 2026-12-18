@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common'
+import { looksLikeEventStream, parseResponseStream } from './chatgpt-stream'
 
 /**
  * A secret-free trail of what the ChatGPT plan-usage flow did, for the first
@@ -38,7 +39,8 @@ export type DiagnosticsRecorder = Pick<ChatGptDiagnostics, 'record'>
 
 const DEFAULT_CAPACITY = 80
 const MAX_STRING = 160
-const MAX_ARRAY_ITEMS = 6
+// Large enough to list every model an account offers.
+const MAX_ARRAY_ITEMS = 40
 const MAX_DEPTH = 5
 
 /** Fields whose values are credentials or personal data: name kept, value dropped. */
@@ -62,8 +64,11 @@ const JWT_FIELDS: Record<string, string> = {
   access_token: 'accessTokenShape',
 }
 
-const JWT_PATTERN = /^[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*$/
-const EMBEDDED_JWT = /[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g
+// A JWT's header is base64url JSON, so it always starts with `eyJ` ('{"').
+// Anchoring on that keeps dotted names such as `response.output_text.delta`
+// from being taken for one.
+const JWT_PATTERN = /^eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*$/
+const EMBEDDED_JWT = /eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g
 const EMAIL = /[^\s@"']+@[^\s@"']+\.[^\s@"']+/g
 
 export class ChatGptDiagnostics {
@@ -174,6 +179,18 @@ async function summarizeResponseBody(response: Response): Promise<unknown> {
     return { unreadable: true, contentType }
   }
   if (text.length === 0) return { empty: true }
+  if (looksLikeEventStream(contentType, text)) {
+    // A streamed answer: what diagnoses it is which events came, the final
+    // response object, and any error carried inside the stream.
+    const streamed = parseResponseStream(text)
+    return {
+      stream: true,
+      eventTypes: streamed.eventTypes,
+      failureCode: streamed.failure?.code ?? null,
+      final: summarizeValue(streamed.response, 0),
+      deltaLength: streamed.deltaText.length,
+    }
+  }
   try {
     return summarizeValue(JSON.parse(text), 0)
   } catch {

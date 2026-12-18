@@ -137,9 +137,8 @@ describe('summarizeValue', () => {
   })
 
   it('bounds arrays', () => {
-    expect(summarizeValue([1, 2, 3, 4, 5, 6, 7, 8], 0)).toEqual([
-      1, 2, 3, 4, 5, 6, '[+2 more]',
-    ])
+    const many = Array.from({ length: 45 }, (_, n) => n)
+    expect(summarizeValue(many, 0)).toEqual([...many.slice(0, 40), '[+5 more]'])
   })
 })
 
@@ -249,6 +248,24 @@ describe('ChatGptDiagnostics', () => {
         contentType: 'text/html',
         length: 20,
       })
+    })
+  })
+
+  it('summarizes a streamed answer by its events, final object and in-stream failure', async () => {
+    const diagnostics = new ChatGptDiagnostics(silent())
+    const body =
+      `data: ${JSON.stringify({ type: 'response.output_text.delta', delta: 'abc' })}\n\n` +
+      `data: ${JSON.stringify({ type: 'response.failed', response: { model: 'm', error: { code: 'subscription_sharing_usage_limit_exceeded' } } })}\n\n`
+    const fetchImpl = diagnostics.wrapFetch(async () =>
+      new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
+    )
+    const response = await fetchImpl('https://api.openai.com/v1/responses', { method: 'POST' })
+    expect(await response.text()).toBe(body)
+    expect(diagnostics.list()[0].detail?.body).toMatchObject({
+      stream: true,
+      eventTypes: ['response.output_text.delta', 'response.failed'],
+      failureCode: 'subscription_sharing_usage_limit_exceeded',
+      deltaLength: 3,
     })
   })
 })

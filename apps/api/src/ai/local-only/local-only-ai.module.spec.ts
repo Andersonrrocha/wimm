@@ -307,9 +307,16 @@ describe('LocalOnlyAiModule (wired)', () => {
       expect(results).toEqual([
         { index: 0, categoryId: 'cat-groceries', confidence: 0.9 },
       ])
-      expect(fetchSpy).toHaveBeenCalledTimes(1)
-      const [url, init] = fetchSpy.mock.calls[0]!
-      expect(String(url)).toBe('https://api.openai.com/v1/responses')
+      // Two calls: the account's model list, then the request itself, both
+      // with the stored token.
+      expect(fetchSpy.mock.calls.map(([url]) => String(url))).toEqual([
+        'https://api.openai.com/v1/models',
+        'https://api.openai.com/v1/responses',
+      ])
+      expect(
+        new Headers((fetchSpy.mock.calls[0]![1] as RequestInit).headers).get('authorization'),
+      ).toBe(`Bearer ${ACCESS}`)
+      const [, init] = fetchSpy.mock.calls[1]!
       expect(new Headers((init as RequestInit).headers).get('authorization')).toBe(
         `Bearer ${ACCESS}`,
       )

@@ -53,6 +53,23 @@ as a bug to debug from scratch.
 - `GET /ai/chatgpt/diagnostics` returns the trail. In the app it is the **Copy
   diagnostics** button.
 
+**First live run (2026-12-17, Windows, owner's account):**
+- **Sign-in worked end to end.** The browser opened, the loopback callback
+  arrived, and the id_token verified, so `nonce`, the JWKS shape and the
+  issuer/audience assumptions all held.
+- **The categorization request was refused.** OpenAI's "Sign in with ChatGPT"
+  preview limitations (`developers.openai.com/siwc/token-sharing-open-source/preview-limitations`)
+  require `stream: true` and `store: false` on plan requests, and reject
+  `max_output_tokens`, among others. The request sent `max_output_tokens` and
+  did not stream.
+- **Fixed 2026-12-18; to be confirmed by the next live run:**
+  - Requests now stream, and the SSE answer is read, including plan errors
+    that arrive inside the stream on an HTTP 200.
+  - `max_output_tokens` is gone.
+  - The model is no longer pinned: it is the cheapest text model in the
+    account's own `GET /v1/models` list (`nano`, then `mini`), with
+    `gpt-5-mini` only as a fallback.
+
 **Live-run checklist:**
 1. Connect.
 2. Press **Test connection**.

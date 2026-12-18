@@ -61,7 +61,24 @@ interface Options {
   /** One entry per fetch: a response, or an error to reject with. */
   responses?: Array<Response | Error>
   diagnostics?: ChatGptDiagnostics
+  /**
+   * What `GET /v1/models` answers, every time it is asked. Kept apart from
+   * `responses` so each test scripts only the categorization calls.
+   */
+  models?: () => Response | Error
 }
+
+/** An account list with a cheapest model that is not the fallback. */
+const MODEL_LIST = () =>
+  json(200, {
+    object: 'list',
+    data: [
+      { id: 'gpt-5.5' },
+      { id: 'gpt-5.5-mini' },
+      { id: 'gpt-5.5-nano' },
+      { id: 'text-embedding-3-small' },
+    ],
+  })
 
 /**
  * Every collaborator the provider has, replaced. Nothing here reaches a
@@ -89,7 +106,14 @@ function build(options: Options = {}) {
       ...options.status,
     }),
   )
+  const modelCalls: Call[] = []
   const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+    if (String(input) === 'https://api.openai.com/v1/models') {
+      modelCalls.push({ url: String(input), init: init ?? {}, body: {} })
+      const answer = (options.models ?? MODEL_LIST)()
+      if (answer instanceof Error) throw answer
+      return answer
+    }
     calls.push({
       url: String(input),
       init: init ?? {},
@@ -107,7 +131,7 @@ function build(options: Options = {}) {
     fetchImpl,
     diagnostics: options.diagnostics,
   })
-  return { provider, calls, accessTokenFor, status }
+  return { provider, calls, modelCalls, accessTokenFor, status }
 }
 
 const run = (provider: ChatGptOAuthProvider) =>
@@ -797,7 +821,7 @@ describe('ChatGptOAuthProvider', () => {
       const { provider, calls } = build({
         responses: [
           json(200, {
-            model: 'gpt-5-mini-2026-01-01',
+            model: 'gpt-5.5-nano-2026-01-01',
             output_text: JSON.stringify({
               suggestions: [
                 { index: 0, categoryId: 'test-groceries', confidence: 0.9 },
@@ -812,15 +836,16 @@ describe('ChatGptOAuthProvider', () => {
         stage: 'response',
         status: 200,
         code: null,
-        requestedModel: 'gpt-5-mini',
-        model: 'gpt-5-mini-2026-01-01',
+        requestedModel: 'gpt-5.5-nano',
+        model: 'gpt-5.5-nano-2026-01-01',
       })
       expect(typeof result.latencyMs).toBe('number')
       // Same body an import sends: model, store:false, strict schema.
       expect(calls).toHaveLength(1)
       expect(calls[0].body).toMatchObject({
-        model: 'gpt-5-mini',
+        model: 'gpt-5.5-nano',
         store: false,
+        stream: true,
         text: { format: { type: 'json_schema', strict: true } },
       })
       // The row is fictitious: nothing from a real import is in the prompt.
@@ -932,6 +957,143 @@ describe('ChatGptOAuthProvider', () => {
       })
       await expect(run(provider)).resolves.toEqual([])
       expect(diagnostics.list().map((event) => event.step)).toEqual(['categorize'])
+    })
+  })
+
+  describe('plan-usage request rules', () => {
+    /** A server-sent-events body, the way plan usage answers. */
+    const sse = (events: Array<Record<string, unknown>>, status = 200) =>
+      new Response(
+        events
+          .map((event) => `event: ${String(event.type)}\ndata: ${JSON.stringify(event)}\n\n`)
+          .join('') + 'data: [DONE]\n\n',
+        { status, headers: { 'content-type': 'text/event-stream' } },
+      )
+    const suggestionsText = JSON.stringify({ suggestions: GOOD_RESULT })
+
+    it('streams, sends store:false, and sends no max_output_tokens', async () => {
+      const { provider, calls } = build()
+      await run(provider)
+      expect(calls[0].body.stream).toBe(true)
+      expect(calls[0].body.store).toBe(false)
+      expect(calls[0].body).not.toHaveProperty('max_output_tokens')
+      expect(calls[0].body).not.toHaveProperty('temperature')
+    })
+
+    it("runs on the cheapest text model in the account's list, read once and reused", async () => {
+      const { provider, calls, modelCalls } = build({
+        tokens: [TOKEN_A, TOKEN_A],
+        responses: [goodAnswer(), goodAnswer()],
+      })
+      await run(provider)
+      await run(provider)
+      expect(calls.map((call) => call.body.model)).toEqual([
+        'gpt-5.5-nano',
+        'gpt-5.5-nano',
+      ])
+      expect(modelCalls).toHaveLength(1)
+      expect(authorizationOf(modelCalls[0])).toBe(`Bearer ${TOKEN_A}`)
+    })
+
+    it('falls back to the default model when the list cannot be read, and asks again next time', async () => {
+      const { provider, calls, modelCalls } = build({
+        tokens: [TOKEN_A, TOKEN_A],
+        responses: [goodAnswer(), goodAnswer()],
+        models: () => json(404, { error: { code: 'not_found' } }),
+      })
+      await run(provider)
+      await run(provider)
+      expect(calls[0].body.model).toBe('gpt-5-mini')
+      expect(modelCalls).toHaveLength(2)
+    })
+
+    it('reads the list again after a refused request', async () => {
+      const { provider, modelCalls } = build({
+        tokens: [TOKEN_A, TOKEN_A],
+        responses: [json(404, { error: { code: 'model_not_found' } }), goodAnswer()],
+      })
+      await expect(run(provider)).rejects.toBeInstanceOf(ChatGptRequestError)
+      await run(provider)
+      expect(modelCalls).toHaveLength(2)
+    })
+
+    it('reads a streamed answer from its final response object', async () => {
+      const { provider } = build({
+        responses: [
+          sse([
+            { type: 'response.created', response: { id: 'r1' } },
+            { type: 'response.output_text.delta', delta: '{"sugg' },
+            {
+              type: 'response.completed',
+              response: {
+                model: 'gpt-5.5-nano',
+                output: [
+                  {
+                    type: 'message',
+                    content: [{ type: 'output_text', text: suggestionsText }],
+                  },
+                ],
+              },
+            },
+          ]),
+        ],
+      })
+      await expect(run(provider)).resolves.toEqual(GOOD_RESULT)
+    })
+
+    it('reads a streamed answer from its deltas when no final object arrives', async () => {
+      const half = Math.floor(suggestionsText.length / 2)
+      const { provider } = build({
+        responses: [
+          sse([
+            { type: 'response.output_text.delta', delta: suggestionsText.slice(0, half) },
+            { type: 'response.output_text.delta', delta: suggestionsText.slice(half) },
+          ]),
+        ],
+      })
+      await expect(run(provider)).resolves.toEqual(GOOD_RESULT)
+    })
+
+    it('raises a plan error delivered inside the stream on an HTTP 200', async () => {
+      const { provider } = build({
+        responses: [
+          sse([
+            {
+              type: 'response.failed',
+              response: {
+                error: { code: 'subscription_sharing_usage_limit_exceeded' },
+              },
+            },
+          ]),
+        ],
+      })
+      await expect(run(provider)).rejects.toMatchObject({
+        code: 'subscription_sharing_usage_limit_exceeded',
+        retryable: false,
+      })
+    })
+
+    it('reports the chosen and the answering model from testConnection over a stream', async () => {
+      const { provider } = build({
+        responses: [
+          sse([
+            {
+              type: 'response.completed',
+              response: {
+                model: 'gpt-5.5-nano-2026',
+                output_text: JSON.stringify({
+                  suggestions: [{ index: 0, categoryId: 'test-groceries', confidence: 0.9 }],
+                }),
+              },
+            },
+          ]),
+        ],
+      })
+      await expect(provider.testConnection(USER)).resolves.toMatchObject({
+        ok: true,
+        requestedModel: 'gpt-5.5-nano',
+        model: 'gpt-5.5-nano-2026',
+      })
     })
   })
 })
