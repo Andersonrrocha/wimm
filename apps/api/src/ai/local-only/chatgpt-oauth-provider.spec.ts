@@ -7,6 +7,7 @@ import {
 } from './chatgpt-oauth-provider'
 import { ChatGptRefreshRetryableError } from './chatgpt-refresh.service'
 import { ChatGptDiagnostics } from './chatgpt-diagnostics'
+import { KNOWN_PLAN_MODELS, MAX_MODEL_ATTEMPTS } from './chatgpt-models'
 
 /**
  * Sentinels are random per run. A fixed short string ('at', 'tok') is a
@@ -76,6 +77,8 @@ const MODEL_LIST = () =>
       { id: 'gpt-5.5' },
       { id: 'gpt-5.5-mini' },
       { id: 'gpt-5.5-nano' },
+      { id: 'gpt-5.5-codex' },
+      { id: 'gpt-5.5-codex-mini' },
       { id: 'text-embedding-3-small' },
     ],
   })
@@ -836,14 +839,14 @@ describe('ChatGptOAuthProvider', () => {
         stage: 'response',
         status: 200,
         code: null,
-        requestedModel: 'gpt-5.5-nano',
+        requestedModel: 'gpt-5.5-codex-mini',
         model: 'gpt-5.5-nano-2026-01-01',
       })
       expect(typeof result.latencyMs).toBe('number')
       // Same body an import sends: model, store:false, strict schema.
       expect(calls).toHaveLength(1)
       expect(calls[0].body).toMatchObject({
-        model: 'gpt-5.5-nano',
+        model: 'gpt-5.5-codex-mini',
         store: false,
         stream: true,
         text: { format: { type: 'json_schema', strict: true } },
@@ -980,7 +983,7 @@ describe('ChatGptOAuthProvider', () => {
       expect(calls[0].body).not.toHaveProperty('temperature')
     })
 
-    it("runs on the cheapest text model in the account's list, read once and reused", async () => {
+    it("runs on the lightest Codex model in the account's list, read once and reused", async () => {
       const { provider, calls, modelCalls } = build({
         tokens: [TOKEN_A, TOKEN_A],
         responses: [goodAnswer(), goodAnswer()],
@@ -988,14 +991,14 @@ describe('ChatGptOAuthProvider', () => {
       await run(provider)
       await run(provider)
       expect(calls.map((call) => call.body.model)).toEqual([
-        'gpt-5.5-nano',
-        'gpt-5.5-nano',
+        'gpt-5.5-codex-mini',
+        'gpt-5.5-codex-mini',
       ])
       expect(modelCalls).toHaveLength(1)
       expect(authorizationOf(modelCalls[0])).toBe(`Bearer ${TOKEN_A}`)
     })
 
-    it('falls back to the default model when the list cannot be read, and asks again next time', async () => {
+    it('falls back to the known Codex models when the list cannot be read, and asks again next time', async () => {
       const { provider, calls, modelCalls } = build({
         tokens: [TOKEN_A, TOKEN_A],
         responses: [goodAnswer(), goodAnswer()],
@@ -1003,8 +1006,10 @@ describe('ChatGptOAuthProvider', () => {
       })
       await run(provider)
       await run(provider)
-      expect(calls[0].body.model).toBe('gpt-5-mini')
-      expect(modelCalls).toHaveLength(2)
+      expect(calls[0].body.model).toBe(KNOWN_PLAN_MODELS[0])
+      // Accepted, so reused: the list is not read again.
+      expect(calls[1].body.model).toBe(KNOWN_PLAN_MODELS[0])
+      expect(modelCalls).toHaveLength(1)
     })
 
     it('reads the list again after a refused request', async () => {
@@ -1091,9 +1096,57 @@ describe('ChatGptOAuthProvider', () => {
       })
       await expect(provider.testConnection(USER)).resolves.toMatchObject({
         ok: true,
-        requestedModel: 'gpt-5.5-nano',
+        requestedModel: 'gpt-5.5-codex-mini',
         model: 'gpt-5.5-nano-2026',
       })
+    })
+  })
+
+  describe("models outside the plan's catalog", () => {
+    const outsideCatalog = () =>
+      json(400, {
+        error: {
+          type: 'invalid_request_error',
+          code: 'model_not_found',
+          subreason: 'model_not_in_accessible_catalog',
+        },
+      })
+
+    it('moves to the next model, keeps the one accepted, and does not try the refused one again', async () => {
+      const { provider, calls } = build({
+        tokens: [TOKEN_A, TOKEN_A],
+        responses: [outsideCatalog(), goodAnswer(), goodAnswer()],
+      })
+      await expect(run(provider)).resolves.toEqual(GOOD_RESULT)
+      await expect(run(provider)).resolves.toEqual(GOOD_RESULT)
+      expect(calls.map((call) => call.body.model)).toEqual([
+        'gpt-5.5-codex-mini',
+        KNOWN_PLAN_MODELS[0],
+        KNOWN_PLAN_MODELS[0],
+      ])
+    })
+
+    it('stops after MAX_MODEL_ATTEMPTS refusals with a plain message', async () => {
+      const { provider, calls } = build({
+        responses: Array.from({ length: MAX_MODEL_ATTEMPTS }, outsideCatalog),
+      })
+      await expect(run(provider)).rejects.toMatchObject({
+        message: 'None of the models tried is available to this ChatGPT plan.',
+        status: 400,
+        retryable: false,
+      })
+      expect(calls).toHaveLength(MAX_MODEL_ATTEMPTS)
+      expect(new Set(calls.map((call) => call.body.model)).size).toBe(
+        MAX_MODEL_ATTEMPTS,
+      )
+    })
+
+    it('does not move on for other 400s', async () => {
+      const { provider, calls } = build({
+        responses: [json(400, { error: { code: 'invalid_value' } })],
+      })
+      await expect(run(provider)).rejects.toBeInstanceOf(ChatGptRequestError)
+      expect(calls).toHaveLength(1)
     })
   })
 })

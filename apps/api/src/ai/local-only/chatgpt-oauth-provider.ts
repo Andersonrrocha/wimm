@@ -12,11 +12,7 @@ import type {
 } from '../dto/categorize-batch.dto'
 import type { ChatGptConnectionStore } from './chatgpt-connection.store'
 import type { DiagnosticsRecorder } from './chatgpt-diagnostics'
-import {
-  FALLBACK_MODEL,
-  parseModelIds,
-  pickCheapestModel,
-} from './chatgpt-models'
+import { parseModelIds, rankModelCandidates } from './chatgpt-models'
 import { looksLikeEventStream, parseResponseStream } from './chatgpt-stream'
 import {
   ChatGptRefreshRetryableError,
@@ -299,6 +295,8 @@ export class ChatGptOAuthProvider implements AiProvider {
   private readonly fetchImpl: typeof fetch
   private readonly diagnostics: DiagnosticsRecorder | undefined
   private cachedModel: { id: string; at: number } | null = null
+  /** Models the plan refused as outside its catalog; not tried again. */
+  private readonly unavailableModels = new Set<string>()
 
   constructor(deps: ChatGptOAuthProviderDeps) {
     this.refresh = deps.refresh
@@ -476,63 +474,57 @@ export class ChatGptOAuthProvider implements AiProvider {
       return this.skip('token', 'No usable access token could be had just now.')
     }
 
-    const model = await this.resolveModel(token)
-
-    // `store: false` and `stream: true` are both required for plan usage.
-    // `store: false` is also a privacy property here: the body holds
-    // transaction descriptions and amounts.
-    const body = JSON.stringify({
-      model,
-      store: false,
-      stream: true,
-      input: buildPrompt(transactions, candidates, SUBMIT_INSTRUCTION),
-      text: {
-        format: {
-          type: 'json_schema',
-          name: 'submit_categorizations',
-          strict: true,
-          schema: RESPONSE_SCHEMA,
-        },
-      },
-    })
-
-    let response: Response
-    try {
-      response = await this.post(token, body)
-    } catch (error) {
-      return this.fail(error as ChatGptRequestError)
+    const models = await this.modelCandidates(token)
+    if (models.length === 0) {
+      return this.fail(
+        new ChatGptRequestError('No ChatGPT model is left to try.', {
+          status: null,
+          code: null,
+          retryable: false,
+        }),
+      )
     }
-    let code = response.ok ? null : await readErrorCode(response)
 
-    // An error the API names tells us why; a fresh token does not change it.
-    // Only an unexplained 401 is worth one more try.
-    if (response.status === 401 && !isSharingCode(code)) {
-      const retryToken = await this.accessToken(userId)
-      if (retryToken === null) {
-        return this.skip(
-          'token',
-          'The access token was rejected and no new one could be had.',
-        )
-      }
-      // Only re-send when the token actually changed. `accessTokenFor`
-      // decides expiry from the LOCAL clock, so if OpenAI's clock is ahead
-      // of ours it hands back the very same string -- and re-posting it
-      // would transmit the user's transaction descriptions and amounts a
-      // second time for a provably identical 401. For a personal-finance
-      // app that second transmission is the part that matters, not the
-      // wasted round trip.
-      if (retryToken === token) {
-        this.logger.warn(
-          'ChatGPT rejected the access token and refreshing returned the same one; not retrying.',
-        )
-        return this.fail(failure(response.status, code))
-      }
-      try {
-        response = await this.post(retryToken, body)
-      } catch (error) {
-        return this.fail(error as ChatGptRequestError)
-      }
-      code = response.ok ? null : await readErrorCode(response)
+    let model = models[0]
+    let response!: Response
+    let code: string | null = null
+    for (const [attempt, candidate] of models.entries()) {
+      model = candidate
+      // `store: false` and `stream: true` are both required for plan usage.
+      // `store: false` is also a privacy property here: the body holds
+      // transaction descriptions and amounts.
+      const body = JSON.stringify({
+        model,
+        store: false,
+        stream: true,
+        input: buildPrompt(transactions, candidates, SUBMIT_INSTRUCTION),
+        text: {
+          format: {
+            type: 'json_schema',
+            name: 'submit_categorizations',
+            strict: true,
+            schema: RESPONSE_SCHEMA,
+          },
+        },
+      })
+      const sent = await this.send(userId, token, body)
+      if ('kind' in sent) return sent
+      ;({ response, code } = sent)
+
+      // Outside the plan's catalog: the request was refused before anything
+      // ran, so try the next model rather than failing the whole batch.
+      const outsideCatalog =
+        response.status === 400 && code === 'model_not_found'
+      if (!outsideCatalog) break
+      this.unavailableModels.add(model)
+      const next = models[attempt + 1]
+      this.diagnostics?.record(
+        'models',
+        'info',
+        next === undefined
+          ? `${model} is not in the plan's catalog; no model left to try`
+          : `${model} is not in the plan's catalog; trying ${next}`,
+      )
     }
 
     if (!response.ok) {
@@ -540,6 +532,10 @@ export class ChatGptOAuthProvider implements AiProvider {
       // the list again next time rather than repeating it for hours.
       this.cachedModel = null
       return this.fail(failure(response.status, code))
+    }
+    // Accepted, so this is the model to start from for a while.
+    if (this.cachedModel?.id !== model) {
+      this.cachedModel = { id: model, at: Date.now() }
     }
 
     const answer = await readAnswer(response)
@@ -580,41 +576,87 @@ export class ChatGptOAuthProvider implements AiProvider {
   }
 
   /**
-   * The cheapest text model the signed-in account offers
-   * (`chatgpt-models.ts`), from `GET /v1/models` with the user's own token,
-   * reused for `MODEL_CACHE_MS`. When the list cannot be read or offers
-   * nothing usable, `FALLBACK_MODEL` -- and the list is tried again next time.
+   * The models to try, in order (`chatgpt-models.ts`). A model the plan has
+   * accepted is reused alone for `MODEL_CACHE_MS`; otherwise the ranking is
+   * rebuilt from `GET /v1/models` with the user's own token plus the known
+   * Codex ids, leaving out models the plan already refused.
    */
-  private async resolveModel(token: string): Promise<string> {
+  private async modelCandidates(token: string): Promise<string[]> {
     if (
       this.cachedModel !== null &&
       Date.now() - this.cachedModel.at < MODEL_CACHE_MS
     ) {
-      return this.cachedModel.id
+      return [this.cachedModel.id]
     }
-    let ids: string[] = []
+    let listed: string[] = []
     try {
       const response = await this.fetchImpl(MODELS_URL, {
         method: 'GET',
         headers: { authorization: `Bearer ${token}` },
         redirect: 'error',
       })
-      if (response.ok) ids = parseModelIds(await response.json())
+      if (response.ok) listed = parseModelIds(await response.json())
     } catch {
-      // Recorded by the diagnostic fetch wrapper; fall back below.
+      // Recorded by the diagnostic fetch wrapper; the known ids still apply.
     }
-    const chosen = pickCheapestModel(ids)
+    const models = rankModelCandidates(listed, this.unavailableModels)
     this.diagnostics?.record(
       'models',
-      chosen === null ? 'error' : 'ok',
-      chosen === null
-        ? `No usable model in the account's list; using ${FALLBACK_MODEL}`
-        : `Using ${chosen}, the cheapest of ${ids.length} listed`,
-      { available: ids },
+      models.length === 0 ? 'error' : 'info',
+      `Trying in order: ${models.join(', ') || 'nothing'}`,
+      { available: listed, refused: [...this.unavailableModels] },
     )
-    if (chosen === null) return FALLBACK_MODEL
-    this.cachedModel = { id: chosen, at: Date.now() }
-    return chosen
+    return models
+  }
+
+  /**
+   * One POST, plus one more with a fresh token after an unexplained 401.
+   * Returns a stop when no usable token could be had.
+   */
+  private async send(
+    userId: string,
+    token: string,
+    body: string,
+  ): Promise<{ response: Response; code: string | null } | RunOutcome> {
+    let response: Response
+    try {
+      response = await this.post(token, body)
+    } catch (error) {
+      return this.fail(error as ChatGptRequestError)
+    }
+    let code = response.ok ? null : await readErrorCode(response)
+
+    // An error the API names tells us why; a fresh token does not change it.
+    // Only an unexplained 401 is worth one more try.
+    if (response.status === 401 && !isSharingCode(code)) {
+      const retryToken = await this.accessToken(userId)
+      if (retryToken === null) {
+        return this.skip(
+          'token',
+          'The access token was rejected and no new one could be had.',
+        )
+      }
+      // Only re-send when the token actually changed. `accessTokenFor`
+      // decides expiry from the LOCAL clock, so if OpenAI's clock is ahead
+      // of ours it hands back the very same string -- and re-posting it
+      // would transmit the user's transaction descriptions and amounts a
+      // second time for a provably identical 401. For a personal-finance
+      // app that second transmission is the part that matters, not the
+      // wasted round trip.
+      if (retryToken === token) {
+        this.logger.warn(
+          'ChatGPT rejected the access token and refreshing returned the same one; not retrying.',
+        )
+        return this.fail(failure(response.status, code))
+      }
+      try {
+        response = await this.post(retryToken, body)
+      } catch (error) {
+        return this.fail(error as ChatGptRequestError)
+      }
+      code = response.ok ? null : await readErrorCode(response)
+    }
+    return { response, code }
   }
 
   private skip(stage: SkipStage, message: string): RunOutcome {
@@ -706,6 +748,12 @@ function failure(status: number, code: string | null): ChatGptRequestError {
       code,
       retryable: known.retryable,
     })
+  }
+  if (status === 400 && code === 'model_not_found') {
+    return new ChatGptRequestError(
+      'None of the models tried is available to this ChatGPT plan.',
+      { status, code: null, retryable: false },
+    )
   }
   if (status === 401) {
     return new ChatGptRequestError(

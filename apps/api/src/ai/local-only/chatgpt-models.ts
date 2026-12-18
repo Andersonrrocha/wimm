@@ -2,20 +2,41 @@
  * Which model plan usage runs on, chosen from what the signed-in account
  * actually offers rather than pinned.
  *
- * Plan usage draws on the user's own ChatGPT allowance, so the cheapest text
+ * Plan usage draws on the user's own ChatGPT allowance, so the lightest text
  * model available is the right one for categorization -- the same trade the
- * Anthropic provider makes with Haiku. The set of models exposed through
- * plan sharing is the account's, not ours, and it changes over time, so the
- * list comes from `GET /v1/models` with the user's own token.
+ * Anthropic provider makes with Haiku.
  *
- * "Cheapest" is read off the model id, since the list carries no prices:
- * `nano` before `mini` before anything else. Models that are not general
- * text models (embeddings, audio, images, realtime, moderation, search) are
- * never chosen.
+ * The first live run showed that a ChatGPT plan token reaches only the Codex
+ * catalog: `gpt-5-mini` was refused with `model_not_found` /
+ * `model_not_in_accessible_catalog` ("not supported when using Codex with a
+ * ChatGPT account"). So Codex models are tried first, and the provider moves
+ * down this ordered list when a model is refused that way.
+ *
+ * The order is read off the model id, since lists carry no prices: a small
+ * Codex model (`-mini`/`-nano`), then any other Codex model, then other
+ * `nano`, then other `mini`, then the rest, with `-max` variants last. Models
+ * that are not general text models (embeddings, audio, images, realtime,
+ * moderation, search) are never chosen.
  */
 
-/** Used only when the account's list cannot be read or has nothing usable. */
-export const FALLBACK_MODEL = 'gpt-5-mini'
+/**
+ * Codex-catalog ids known when this was written, tried after whatever the
+ * account's own list offers in the same rank. Not authoritative: the list
+ * the account returns, and the refusals, decide.
+ */
+export const KNOWN_PLAN_MODELS: readonly string[] = [
+  'gpt-5.1-codex-mini',
+  'gpt-5-codex-mini',
+  'gpt-5.2-codex',
+  'gpt-5.1-codex',
+  'gpt-5-codex',
+  'gpt-5.2',
+  'gpt-5.1',
+  'gpt-5',
+]
+
+/** How many models one request may try before giving up. */
+export const MAX_MODEL_ATTEMPTS = 6
 
 const NOT_TEXT = [
   'embedding',
@@ -77,21 +98,37 @@ export function parseModelIds(body: unknown): string[] {
 }
 
 /**
- * The cheapest usable text model in `ids`, or `null` when none is usable.
- * Ties keep the account's own order.
+ * The models to try, in order: the account's listed ids and
+ * `KNOWN_PLAN_MODELS`, ranked as described above (listed ids first within a
+ * rank), without non-text models or any id in `skip`, at most
+ * `MAX_MODEL_ATTEMPTS` long.
  */
-export function pickCheapestModel(ids: readonly string[]): string | null {
+export function rankModelCandidates(
+  listed: readonly string[],
+  skip: ReadonlySet<string> = new Set(),
+): string[] {
   const rank = (id: string): number => {
     const lower = id.toLowerCase()
-    if (lower.includes('nano')) return 0
-    if (lower.includes('mini')) return 1
-    return 2
+    if (lower.includes('max')) return 5
+    const codex = lower.includes('codex')
+    const small = lower.includes('nano') || lower.includes('mini')
+    if (codex && small) return 0
+    if (codex) return 1
+    if (lower.includes('nano')) return 2
+    if (lower.includes('mini')) return 3
+    return 4
   }
-  let best: string | null = null
-  for (const id of ids) {
+  const pool: string[] = []
+  for (const id of [...listed, ...KNOWN_PLAN_MODELS]) {
     const lower = id.toLowerCase()
     if (NOT_TEXT.some((word) => lower.includes(word))) continue
-    if (best === null || rank(id) < rank(best)) best = id
+    if (skip.has(id) || pool.includes(id)) continue
+    pool.push(id)
   }
-  return best
+  // `sort` is stable, so equal ranks keep pool order: listed before known.
+  return pool
+    .map((id, order) => ({ id, order, rank: rank(id) }))
+    .sort((a, b) => a.rank - b.rank || a.order - b.order)
+    .slice(0, MAX_MODEL_ATTEMPTS)
+    .map((entry) => entry.id)
 }

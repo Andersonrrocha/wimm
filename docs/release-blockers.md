@@ -70,6 +70,19 @@ as a bug to debug from scratch.
     account's own `GET /v1/models` list (`nano`, then `mini`), with
     `gpt-5-mini` only as a fallback.
 
+**Second live run (2026-12-18):** the plan token reaches only the Codex
+catalog. `gpt-5-mini` was refused with 400 `model_not_found`, subreason
+`model_not_in_accessible_catalog` ("not supported when using Codex with a
+ChatGPT account"). The trail had no `/v1/models` event, so that run used a
+build from before the model list was read. Now:
+- Candidates are ranked small Codex model first, then Codex, `nano`, `mini`,
+  the rest, `-max` last, from the account's list plus a short list of known
+  Codex ids.
+- A `model_not_found` 400 moves to the next candidate, up to six, and the
+  refused model is not tried again. The accepted model is reused for six hours.
+- Still to confirm live: which ids `/v1/models` returns for a plan token, and
+  that a Codex model accepts the strict `json_schema` output format.
+
 **Live-run checklist:**
 1. Connect.
 2. Press **Test connection**.
