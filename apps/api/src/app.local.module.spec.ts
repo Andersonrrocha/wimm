@@ -43,7 +43,7 @@ import {
 import {
   ChatGptConnectFlow,
 } from './ai/local-only/chatgpt-connect-flow'
-import { ChatGptConnectionStore } from './ai/local-only/chatgpt-connection.store'
+import { ChatGptConnectionStore } from './ai/chatgpt/chatgpt-connection.store'
 import { LocalOnlyAiModule } from './ai/local-only/local-only-ai.module'
 import { ImportsService } from './imports/imports.service'
 import { LocalPrismaService } from './prisma/local/local-prisma.service'

@@ -1,5 +1,5 @@
 import { createServer, type ServerResponse } from 'node:http'
-import { CHATGPT_CALLBACK_PATH, DYNAMIC_CLIENT_ID } from './chatgpt-oidc'
+import { CHATGPT_CALLBACK_PATH, DYNAMIC_CLIENT_ID } from '../chatgpt/chatgpt-oidc'
 
 /**
  * The single-use loopback receiver for the OAuth redirect.

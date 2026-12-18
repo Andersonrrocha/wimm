@@ -28,7 +28,7 @@
  * input on this path an attacker could hope to influence. This function is
  * the last place that can be stopped, so it is where the check belongs.
  */
-import { CHATGPT_ISSUER } from '@wimm/api/dist/ai/local-only/chatgpt-oidc'
+import { CHATGPT_ISSUER } from '@wimm/api/dist/ai/chatgpt/chatgpt-oidc'
 
 /**
  * `electron` is required lazily, inside the call, and that is not a style

@@ -10,10 +10,10 @@ import {
 import type {
   ChatGptConnectionStatus,
   ChatGptConnectionStore,
-} from './chatgpt-connection.store'
-import type { DiagnosticsRecorder } from './chatgpt-diagnostics'
-import type { OidcConfig } from './chatgpt-oidc'
-import { type exchangeCode } from './chatgpt-token-exchange'
+} from '../chatgpt/chatgpt-connection.store'
+import type { DiagnosticsRecorder } from '../chatgpt/chatgpt-diagnostics'
+import type { OidcConfig } from '../chatgpt/chatgpt-oidc'
+import { type exchangeCode } from '../chatgpt/chatgpt-token-exchange'
 
 /**
  * Opens `url` in the user's own browser and returns once it has been handed

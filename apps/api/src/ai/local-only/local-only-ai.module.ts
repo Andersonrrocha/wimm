@@ -10,13 +10,13 @@ import {
   ChatGptConnectFlow,
   type OpenBrowser,
 } from './chatgpt-connect-flow'
-import { ChatGptConnectionStore } from './chatgpt-connection.store'
+import { ChatGptConnectionStore } from '../chatgpt/chatgpt-connection.store'
 import { ChatGptController } from './chatgpt.controller'
-import { ChatGptDiagnostics } from './chatgpt-diagnostics'
-import { ChatGptOAuthProvider } from './chatgpt-oauth-provider'
-import { discoverOidcConfig } from './chatgpt-oidc'
-import { ChatGptRefreshService } from './chatgpt-refresh.service'
-import { exchangeCode, verifyIdentity } from './chatgpt-token-exchange'
+import { ChatGptDiagnostics } from '../chatgpt/chatgpt-diagnostics'
+import { ChatGptOAuthProvider } from '../chatgpt/chatgpt-oauth-provider'
+import { discoverOidcConfig } from '../chatgpt/chatgpt-oidc'
+import { ChatGptRefreshService } from '../chatgpt/chatgpt-refresh.service'
+import { exchangeCode, verifyIdentity } from '../chatgpt/chatgpt-token-exchange'
 
 /**
  * Local-only AI composition seam.

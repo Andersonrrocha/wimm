@@ -6,7 +6,7 @@ import {
   startCallbackListener,
   type CallbackListener,
 } from './chatgpt-callback-listener'
-import { CHATGPT_CALLBACK_PATH, DYNAMIC_CLIENT_ID } from './chatgpt-oidc'
+import { CHATGPT_CALLBACK_PATH, DYNAMIC_CLIENT_ID } from '../chatgpt/chatgpt-oidc'
 
 /**
  * Every listener a test starts is closed in `afterEach`, whether the test

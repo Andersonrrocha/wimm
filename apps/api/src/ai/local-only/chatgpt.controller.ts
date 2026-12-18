@@ -5,15 +5,15 @@ import { ChatGptConnectFlow } from './chatgpt-connect-flow'
 import {
   type ChatGptConnectionStatus,
   ChatGptConnectionStore,
-} from './chatgpt-connection.store'
+} from '../chatgpt/chatgpt-connection.store'
 import {
   type ChatGptDiagnosticEvent,
   ChatGptDiagnostics,
-} from './chatgpt-diagnostics'
+} from '../chatgpt/chatgpt-diagnostics'
 import {
   type ChatGptConnectionTest,
   ChatGptOAuthProvider,
-} from './chatgpt-oauth-provider'
+} from '../chatgpt/chatgpt-oauth-provider'
 
 /**
  * The ChatGPT plan-usage connection: three routes for the connection itself,

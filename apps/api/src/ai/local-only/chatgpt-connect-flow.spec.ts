@@ -40,10 +40,10 @@ import {
   CHATGPT_SIGN_IN_TIMED_OUT_CODE,
   ChatGptConnectFlow,
 } from './chatgpt-connect-flow'
-import { ChatGptConnectionStore } from './chatgpt-connection.store'
-import { ChatGptDiagnostics } from './chatgpt-diagnostics'
-import { DYNAMIC_CLIENT_ID, type OidcConfig } from './chatgpt-oidc'
-import type { ChatGptExchange } from './chatgpt-token-exchange'
+import { ChatGptConnectionStore } from '../chatgpt/chatgpt-connection.store'
+import { ChatGptDiagnostics } from '../chatgpt/chatgpt-diagnostics'
+import { DYNAMIC_CLIENT_ID, type OidcConfig } from '../chatgpt/chatgpt-oidc'
+import type { ChatGptExchange } from '../chatgpt/chatgpt-token-exchange'
 import { applySqliteMigrationChain } from '../../prisma/local/sqlite-migration-chain'
 
 const ROOT = '/tmp/wimm-chatgpt-connect-flow-spec'

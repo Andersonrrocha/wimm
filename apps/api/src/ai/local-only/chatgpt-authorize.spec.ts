@@ -1,6 +1,6 @@
 import { createHash } from 'crypto'
 import { createAuthorizeRequest } from './chatgpt-authorize'
-import { CHATGPT_RESOURCE, CHATGPT_SCOPES, DYNAMIC_CLIENT_ID } from './chatgpt-oidc'
+import { CHATGPT_RESOURCE, CHATGPT_SCOPES, DYNAMIC_CLIENT_ID } from '../chatgpt/chatgpt-oidc'
 
 const config = {
   issuer: 'https://auth.openai.com',

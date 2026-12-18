@@ -43,9 +43,11 @@
  * states the invariant rather than naming a build, deliberately: the
  * previous name (`ai/hosted/`) encoded a *policy assumption* about which
  * build owned the code, and that is precisely what turned out to be wrong.
- * The real ChatGPT plan-usage provider (`ChatGptOAuthProvider`) sits at
- * that path, and this script's own suite uses it, via `app.local.module.ts`,
- * as the negative control that shows the check actually fires.
+ * The loopback sign-in (`ChatGptConnectFlow` and its callback listener)
+ * sits at that path, and this script's own suite uses it, via
+ * `app.local.module.ts`, as the negative control that shows the check
+ * actually fires. The provider, token store and refresh code live in
+ * `ai/chatgpt/`, outside the marker.
  *
  * **What this proves, and what it does not.** This proves the source-level
  * import graph reachable from `app.module.ts` never reaches

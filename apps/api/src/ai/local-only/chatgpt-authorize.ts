@@ -4,7 +4,7 @@ import {
   CHATGPT_SCOPES,
   DYNAMIC_CLIENT_ID,
   type OidcConfig,
-} from './chatgpt-oidc'
+} from '../chatgpt/chatgpt-oidc'
 
 /** 32 random bytes base64url-encoded: 43 chars, inside PKCE's 43..128 range. */
 const randomValue = (): string => randomBytes(32).toString('base64url')

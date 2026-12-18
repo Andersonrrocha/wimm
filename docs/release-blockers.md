@@ -76,7 +76,7 @@ Numbers of open items stay as they were, because other documents cite them.
 
    **Instrumentation: done 2026-12-16.** What remains is the live run itself.
 
-   - `ChatGptDiagnostics` (`apps/api/src/ai/local-only/chatgpt-diagnostics.ts`)
+   - `ChatGptDiagnostics` (`apps/api/src/ai/chatgpt/chatgpt-diagnostics.ts`)
      records every step of sign-in, refresh and categorization. Each OpenAI
      response is recorded as a credential-free summary: endpoint, status, field
      names, granted `scope`, `expires_in`, the id_token's claim names with

@@ -101,7 +101,7 @@ export interface ChatGptStateDescription {
   /**
    * Whether repeating the same operation could succeed -- the API's own
    * judgement for the `subscription_sharing_*` codes (mirrors
-   * `SHARING_FAILURES` in `apps/api/src/ai/local-only/chatgpt-oauth-provider.ts`).
+   * `SHARING_FAILURES` in `apps/api/src/ai/chatgpt/chatgpt-oauth-provider.ts`).
    *
    * False for every `invite` state: there the primary action is "Connect",
    * not "Retry", and offering both would be two buttons for one thing.
