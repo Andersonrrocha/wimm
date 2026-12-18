@@ -673,40 +673,64 @@ ${'note '.repeat(30)}
 
     beforeEach(() => {
       prismaMock.category.findMany.mockResolvedValue([
-        { id: 'cat-leaf', name: 'Groceries', _count: { children: 0 } },
+        { id: 'cat-leaf', name: 'Groceries', type: 'EXPENSE', _count: { children: 0 } },
+        { id: 'cat-salary', name: 'Salary', type: 'INCOME', _count: { children: 0 } },
         // A parent category must never be offered as a candidate.
-        { id: 'cat-parent', name: 'Food', _count: { children: 2 } },
+        { id: 'cat-parent', name: 'Food', type: 'EXPENSE', _count: { children: 2 } },
       ])
     })
 
     it('hands the provider the user id and the unmatched rows, and no credential', async () => {
-      aiCategorizerMock.categorizeBatch.mockResolvedValue([
+      aiCategorizerMock.categorizeBatch.mockResolvedValueOnce([
         { index: 0, categoryId: 'cat-leaf', confidence: 0.9 },
       ])
 
       const r = await service.preview('user-1', 'src-1', csvFile())
 
-      expect(aiCategorizerMock.categorizeBatch).toHaveBeenCalledTimes(1)
-      const [args] = aiCategorizerMock.categorizeBatch.mock.calls[0] as [
-        Record<string, unknown>,
-      ]
+      // One batch per kind: the expense row, then the income row.
+      expect(aiCategorizerMock.categorizeBatch).toHaveBeenCalledTimes(2)
+      const calls = aiCategorizerMock.categorizeBatch.mock.calls as Array<
+        [Record<string, unknown>]
+      >
+      const row = (index: number) => ({
+        index,
+        description: r.rows[index].description,
+        amount: r.rows[index].amount,
+      })
       // `toEqual` is exact on own keys, so a surviving `apiKey` (or any
       // other credential-shaped field) would fail here, not just a wrong
       // `userId`.
-      expect(args).toEqual({
+      expect(calls[0][0]).toEqual({
         userId: 'user-1',
-        transactions: r.rows.map((row, index) => ({
-          index,
-          description: row.description,
-          amount: row.amount,
-        })),
+        transactions: [row(0)],
         candidates: [{ id: 'cat-leaf', name: 'Groceries' }],
       })
-      expect(args).not.toHaveProperty('apiKey')
+      expect(calls[1][0]).toEqual({
+        userId: 'user-1',
+        transactions: [row(1)],
+        candidates: [{ id: 'cat-salary', name: 'Salary' }],
+      })
+      expect(calls[0][0]).not.toHaveProperty('apiKey')
 
       // The provider's answer is merged back onto the preview row.
       expect(r.rows[0].aiSuggestedCategoryId).toBe('cat-leaf')
       expect(r.rows[0].aiConfidence).toBe(0.9)
+      expect(r.rows[1].aiSuggestedCategoryId).toBeUndefined()
+    })
+
+    it('never offers an expense row an income category, or applies one', async () => {
+      prismaMock.category.findMany.mockResolvedValue([
+        { id: 'cat-leaf', name: 'Groceries', type: 'EXPENSE', _count: { children: 0 } },
+      ])
+      // A provider answering for an index outside its batch is ignored.
+      aiCategorizerMock.categorizeBatch.mockResolvedValueOnce([
+        { index: 1, categoryId: 'cat-leaf', confidence: 0.9 },
+      ])
+
+      const r = await service.preview('user-1', 'src-1', csvFile())
+
+      // No income category exists, so only the expense batch runs.
+      expect(aiCategorizerMock.categorizeBatch).toHaveBeenCalledTimes(1)
       expect(r.rows[1].aiSuggestedCategoryId).toBeUndefined()
     })
 
@@ -743,7 +767,7 @@ ${'note '.repeat(30)}
 
         await service.preview('user-1', 'src-1', csvFile())
 
-        expect(aiCategorizerMock.categorizeBatch).toHaveBeenCalledTimes(1)
+        expect(aiCategorizerMock.categorizeBatch).toHaveBeenCalledTimes(2)
       },
     )
 
@@ -825,8 +849,9 @@ ${'note '.repeat(30)}
           hasCredentialFor: jest.fn(),
           categorizeBatch: jest
             .fn()
-            .mockResolvedValue([
-              { index: 1, categoryId: 'cat-leaf', confidence: 0.42 },
+            .mockResolvedValue([])
+            .mockResolvedValueOnce([
+              { index: 0, categoryId: 'cat-leaf', confidence: 0.42 },
             ]),
         }
         aiSelectorMock.selectFor.mockResolvedValue({
@@ -837,10 +862,10 @@ ${'note '.repeat(30)}
         const r = await service.preview('user-1', 'src-1', csvFile())
 
         expect(aiSelectorMock.selectFor).toHaveBeenCalledWith('user-1')
-        expect(other.categorizeBatch).toHaveBeenCalledTimes(1)
+        expect(other.categorizeBatch).toHaveBeenCalledTimes(2)
         expect(aiCategorizerMock.categorizeBatch).not.toHaveBeenCalled()
-        expect(r.rows[1].aiSuggestedCategoryId).toBe('cat-leaf')
-        expect(r.rows[1].aiConfidence).toBe(0.42)
+        expect(r.rows[0].aiSuggestedCategoryId).toBe('cat-leaf')
+        expect(r.rows[0].aiConfidence).toBe(0.42)
       })
 
       it('makes no suggestion when the selector returns no provider', async () => {

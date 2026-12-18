@@ -699,18 +699,26 @@ export class ImportsService {
     // categorization-rules service applies, so AI matches feel native.
     const leafCategories = await this.prisma.category.findMany({
       where: { userId, categoryKey: { not: null } },
-      select: { id: true, name: true, _count: { select: { children: true } } },
+      select: {
+        id: true,
+        name: true,
+        type: true,
+        _count: { select: { children: true } },
+      },
     })
-    const candidates = leafCategories
-      .filter((c) => c._count.children === 0)
-      .map((c) => ({ id: c.id, name: c.name }))
-    if (candidates.length === 0) return
-
-    const inputs = candidateIndexes.map((idx) => ({
-      index: idx,
-      description: rows[idx]!.description,
-      amount: rows[idx]!.amount,
-    }))
+    const leaves = leafCategories.filter((c) => c._count.children === 0)
+    // An expense is offered only expense categories and an income only income
+    // ones. The preview's picker lists one type per row, so a cross-type
+    // suggestion was applied but shown as no category at all.
+    const batches = [TransactionKind.EXPENSE, TransactionKind.INCOME]
+      .map((kind) => ({
+        candidates: leaves
+          .filter((c) => c.type === kind)
+          .map((c) => ({ id: c.id, name: c.name })),
+        indexes: candidateIndexes.filter((i) => rows[i]!.kind === kind),
+      }))
+      .filter((b) => b.candidates.length > 0 && b.indexes.length > 0)
+    if (batches.length === 0) return
 
     try {
       // Inside the try/catch on purpose: this reads the user row again, and
@@ -734,16 +742,23 @@ export class ImportsService {
       }
       if (!selection.provider) return
 
-      const results = await selection.provider.categorizeBatch({
-        userId,
-        transactions: inputs,
-        candidates,
-      })
-      for (const r of results) {
-        const row = rows[r.index]
-        if (!row) continue
-        row.aiSuggestedCategoryId = r.categoryId
-        row.aiConfidence = r.confidence
+      for (const batch of batches) {
+        const results = await selection.provider.categorizeBatch({
+          userId,
+          transactions: batch.indexes.map((idx) => ({
+            index: idx,
+            description: rows[idx]!.description,
+            amount: rows[idx]!.amount,
+          })),
+          candidates: batch.candidates,
+        })
+        for (const r of results) {
+          // Only rows of this batch: an index from the other kind is ignored.
+          if (!batch.indexes.includes(r.index)) continue
+          const row = rows[r.index]!
+          row.aiSuggestedCategoryId = r.categoryId
+          row.aiConfidence = r.confidence
+        }
       }
     } catch (err) {
       this.logger.warn(
