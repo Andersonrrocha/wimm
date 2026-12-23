@@ -26,13 +26,13 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://wimm-api.5-161-195-42.sslip.io/api"
+        "EXPO_PUBLIC_API_URL": "https://wimm-api.stormstudio.dev/api"
       }
     },
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://wimm-api.5-161-195-42.sslip.io/api"
+        "EXPO_PUBLIC_API_URL": "https://wimm-api.stormstudio.dev/api"
       }
     }
   },
