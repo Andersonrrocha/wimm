@@ -8,7 +8,8 @@
 
 FROM node:20-alpine
 
-RUN apk add --no-cache tini openssl
+# libstdc++: the runtime library the compiled better-sqlite3 binding links against.
+RUN apk add --no-cache tini openssl libstdc++
 RUN corepack enable && corepack prepare pnpm@9.0.0 --activate
 
 WORKDIR /app
@@ -19,7 +20,12 @@ COPY apps/api/package.json ./apps/api/
 COPY packages/shared/package.json ./packages/shared/
 
 # Install only api + shared (skip apps/desktop entirely)
-RUN pnpm install --frozen-lockfile --filter @wimm/api... --filter @wimm/shared
+# better-sqlite3 (the local desktop composition's driver) has no prebuilt
+# binary for this Node/musl pair and compiles on install. The compiler is
+# only needed for that, so it is removed again in the same layer.
+RUN apk add --no-cache --virtual .build-deps python3 make g++ \
+  && pnpm install --frozen-lockfile --filter @wimm/api... --filter @wimm/shared \
+  && apk del .build-deps
 
 # Sources
 COPY packages/shared ./packages/shared
