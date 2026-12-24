@@ -269,6 +269,16 @@ describe('AppLocalModule (behavioral, boots the real local composition root)', (
       }
       expect((await setBalance(120.5)).status).toBe(200)
       expect(await free()).toBe('120.50')
+      const simulate = (query: string) =>
+        fetch(`${baseUrl}/forecast/simulation?sourceId=${createdBody.id}&${query}`, {
+          headers: { [SESSION_TOKEN_HEADER]: TEST_SESSION_TOKEN },
+        })
+      const tried = await simulate('amount=20.25&installments=1')
+      expect(tried.status).toBe(200)
+      expect(await tried.json()).toMatchObject({ verdict: 'YES', forecast: { free: '100.25' } })
+      for (const bad of ['amount=0', 'amount=abc', 'amount=1.234', 'amount=5&installments=2']) {
+        expect((await simulate(bad)).status).toBe(400)
+      }
       expect((await setBalance(null)).status).toBe(200)
       expect(await free()).toBeNull()
     })
