@@ -554,6 +554,8 @@ export interface ForecastEvent {
   description: string
   amount: string
   sourceId: string | null
+  /** What the accounts hold right after it; null without a balance. */
+  balanceAfter: string | null
 }
 
 export interface ForecastResponse {
@@ -581,6 +583,8 @@ export interface ForecastResponse {
   events: ForecastEvent[]
   /** yyyy-mm-dd: end of next month. */
   horizonEnd: string
+  /** End-of-day balance of the weeks before today, from what is recorded; empty without a balance. */
+  history: Array<{ date: string; balance: string }>
   /** End-of-day balance from today to `horizonEnd`; empty without a balance. */
   series: Array<{ date: string; balance: string }>
   lowest: { date: string; balance: string } | null

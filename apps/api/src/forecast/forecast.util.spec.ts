@@ -92,6 +92,39 @@ const run = (over: Partial<ForecastInput> = {}) =>
   })
 
 describe('computeForecast', () => {
+  describe('balance line', () => {
+    it('goes back from the balance today through what is recorded', () => {
+      const r = run({
+        transactions: [
+          tx({ occurredAt: at('2026-06-09'), amountCents: 1_000 }),
+          tx({ occurredAt: at('2026-06-05'), amountCents: 20_000, isManual: false }),
+          // A purchase on a card does not move the account.
+          purchase(6, 7_000, { occurredAt: at('2026-06-05') }),
+        ],
+      })
+      const on = (date: string) => r.history.find((p) => p.date === date)?.balance
+      expect(r.history).toHaveLength(24)
+      expect(r.history[23]!.date).toBe('2026-06-09')
+      expect(on('2026-06-09')).toBe(r.balance)
+      expect(on('2026-06-08')).toBe('1000.00')
+      expect(on('2026-06-04')).toBe('1200.00')
+    })
+
+    it('tells what the accounts hold after each event', () => {
+      const r = run({ recurrences: [rule(), salary] })
+      expect(r.events.slice(0, 2).map((e) => [e.description, e.balanceAfter])).toEqual([
+        ['Rent', '950.00'],
+        ['Salary', '3950.00'],
+      ])
+    })
+
+    it('has no line and no running balance while the balance is unknown', () => {
+      const r = run({ sources: [account({ balanceCents: null })], recurrences: [rule()] })
+      expect(r.history).toEqual([])
+      expect(r.events[0]!.balanceAfter).toBeNull()
+    })
+  })
+
   describe('balance today', () => {
     it('adds what was recorded after the balance was stated', () => {
       const r = run({

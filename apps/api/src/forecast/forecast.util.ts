@@ -28,6 +28,8 @@ import {
 
 const DAY_MS = 86_400_000
 const MAX_RECURRENCE_STEPS = 5_000
+/** How far back the balance line goes, for context. */
+const HISTORY_DAYS = 24
 
 export type ForecastSource = {
   id: string
@@ -83,7 +85,7 @@ export type ForecastInput = {
 }
 
 type Anchor = { asOf: string; setAt: Date }
-type CentsEvent = Omit<ForecastEvent, 'amount'> & { cents: number }
+type CentsEvent = Omit<ForecastEvent, 'amount' | 'balanceAfter'> & { cents: number }
 type CycleBill = {
   card: ForecastSource
   year: number
@@ -374,14 +376,28 @@ export function computeForecast(input: ForecastInput): ForecastResponse {
   const days = Math.max(1, daysBetween(today, until) + (nextIncome ? 0 : 1))
 
   // --- Balance line --------------------------------------------------------
+  const history: Array<{ date: string; cents: number }> = []
   const series: Array<{ date: string; cents: number }> = []
+  const balanceAfter = new Map<CentsEvent, number>()
   if (balanceCents !== null) {
+    // Backwards from today: a day closed with today's balance less what moved after it.
+    const past = transactions.filter(
+      (t) => happened(t) && !(t.sourceId && cards.has(t.sourceId)) && inPool(t.sourceId),
+    )
+    for (let day = addDays(today, -HISTORY_DAYS); day < today; day = addDays(day, 1)) {
+      const moved = past.reduce(
+        (sum, t) => (toUtcDateKey(t.occurredAt) > day ? sum + signed(t) : sum),
+        0,
+      )
+      history.push({ date: day, cents: balanceCents - moved })
+    }
     let running = balanceCents
     let next = 0
     for (let day = today; day <= horizonEnd; day = addDays(day, 1)) {
       for (; next < events.length && events[next]!.date <= day; next++) {
         const e = events[next]!
         running += e.type === 'INCOME' ? e.cents : -e.cents
+        balanceAfter.set(e, running)
       }
       series.push({ date: day, cents: running })
     }
@@ -391,7 +407,15 @@ export function computeForecast(input: ForecastInput): ForecastResponse {
     null,
   )
 
-  const toEvent = ({ cents, ...e }: CentsEvent): ForecastEvent => ({ ...e, amount: fromCents(cents) })
+  const toEvent = (event: CentsEvent): ForecastEvent => {
+    const { cents, ...e } = event
+    const after = balanceAfter.get(event)
+    return {
+      ...e,
+      amount: fromCents(cents),
+      balanceAfter: after === undefined ? null : fromCents(after),
+    }
+  }
   const toPoint = (p: { date: string; cents: number }) => ({
     date: p.date,
     balance: fromCents(p.cents),
@@ -419,6 +443,7 @@ export function computeForecast(input: ForecastInput): ForecastResponse {
     laterBillsTotal: fromCents(laterBillsCents),
     events: events.map(toEvent),
     horizonEnd,
+    history: history.map(toPoint),
     series: series.map(toPoint),
     lowest: lowest && toPoint(lowest),
     firstNegativeDate: series.find((p) => p.cents < 0)?.date ?? null,
