@@ -7,9 +7,10 @@
 const MAX_DOTS = 170
 const STEPS = [1, 2, 5]
 const ROWS = 5
-const GROUP_GAP = 28
+const MAX_GAP = 28
+const MIN_GAP = 14
 const MIN_GROUP_WIDTH = 118
-const MIN_PITCH = 10
+const MIN_PITCH = 8
 const MAX_PITCH = 17
 const DOT_RATIO = 0.7
 /** Room above the dots for the name, the amount and a note. */
@@ -62,11 +63,14 @@ export function layoutDots(groups: DotGroupInput[], width: number, missing = 0):
   }))
   const widthOf = (count: number, pitch: number): number =>
     Math.max(Math.ceil(count / ROWS) * pitch, MIN_GROUP_WIDTH)
-  const totalWidth = (pitch: number): number =>
-    counted.reduce((sum, g) => sum + widthOf(g.count, pitch) + GROUP_GAP, -GROUP_GAP)
+  const totalWidth = (pitch: number, gap: number): number =>
+    counted.reduce((sum, g) => sum + widthOf(g.count, pitch) + gap, -gap)
 
+  // Tighter before taller: a new row would push the page under the user's hands.
   let pitch = MAX_PITCH
-  while (pitch > MIN_PITCH && totalWidth(pitch) > width) pitch -= 0.25
+  while (pitch > MIN_PITCH && totalWidth(pitch, MAX_GAP) > width) pitch -= 0.25
+  let gap = MAX_GAP
+  while (gap > MIN_GAP && totalWidth(pitch, gap) > width) gap -= 1
 
   const total = counted.reduce((sum, g) => sum + g.count, 0)
   const firstUncovered = total - (missing > 0 ? Math.max(1, Math.round(missing / unit)) : 0)
@@ -90,12 +94,13 @@ export function layoutDots(groups: DotGroupInput[], width: number, missing = 0):
         uncovered: spots.length >= firstUncovered,
       })
     }
-    x += groupWidth + GROUP_GAP
+    x += groupWidth + gap
   }
   return {
     unit,
     size: Math.round(pitch * DOT_RATIO * 2) / 2,
-    height: counted.length > 0 ? y + LABEL_HEIGHT + ROWS * pitch : 0,
+    // As tall with small dots as with big ones, so what is below stays put.
+    height: counted.length > 0 ? y + LABEL_HEIGHT + ROWS * MAX_PITCH : 0,
     groups: placed,
     spots,
   }

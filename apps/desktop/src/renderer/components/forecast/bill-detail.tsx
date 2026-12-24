@@ -22,6 +22,8 @@ export function BillDetail({
   const locale = useMemo(() => dateFnsLocaleForLang(i18n.language), [i18n.language])
   const day = (d: string): string => formatDay(d, locale)
   const selected = billKey(bill)
+  // The purchase being tried comes first, however long the bill is.
+  const items = [...bill.items].sort((a, b) => Number(!!b.simulated) - Number(!!a.simulated))
 
   return (
     <>
@@ -89,21 +91,23 @@ export function BillDetail({
         </div>
 
         <ul className="m-0 list-none p-0 text-wm-md">
-          {bill.items.map((item, i) => (
+          {items.map((item, i) => (
             <li
               key={i}
               className="grid min-h-11 grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-3 border-t border-line"
             >
               <span className="text-fg-muted">{day(item.date)}</span>
-              <span className="min-w-0 truncate">
-                {item.description}
+              <span
+                className={cn('min-w-0 truncate', item.simulated && 'font-semibold text-accent')}
+              >
+                {item.simulated ? t('forecast.sim.thisPurchase') : item.description}
                 {item.installmentTotal &&
                 !descriptionShowsInstallment(
                   item.description,
                   item.installmentCurrent ?? undefined,
                   item.installmentTotal,
                 ) ? (
-                  <span className="ml-2 text-wm-sm text-fg-muted">
+                  <span className="ml-2 text-wm-sm font-normal text-fg-muted">
                     {t('forecast.installment', {
                       current: item.installmentCurrent,
                       total: item.installmentTotal,

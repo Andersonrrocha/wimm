@@ -729,8 +729,8 @@
     "inAccount": "In your accounts today:",
     "editBalance": "Update balance",
     "dotsLegend": "Each dot is worth {{amount}}: solid is free, hollow is already taken.",
-    "dotsMissing": "Red has no money yet.",
-    "later": "On later bills: {{amount}}.",
+    "dotsMissing": "Red: missing.",
+    "later": "Later bills: {{amount}}.",
     "missing": "Left out, balance unknown: {{names}}.",
     "bill": "{{card}} bill",
     "due": "due {{date}}",
@@ -775,6 +775,38 @@
     "balanceUnknown": "I don't know",
     "balanceFailed": "Could not save the balance. Try again.",
     "cancel": "Cancel",
-    "detailOverdue": "Was due {{due}}, no payment recorded."
+    "detailOverdue": "Was due {{due}}, no payment recorded.",
+    "sim": {
+      "title": "Does it fit?",
+      "hint": "Type an amount to see what changes. Nothing is recorded.",
+      "unreadable": "That amount is not clear. Use numbers only, like 1,200.50.",
+      "failed": "Could not simulate. Try again.",
+      "installments": "Installments",
+      "source": "Pay with",
+      "once": "In full",
+      "clear": "Clear simulation",
+      "thisPurchase": "This purchase",
+      "free": "Free to spend, with this purchase",
+      "short": "Missing to cover everything, with this purchase",
+      "notRecorded": "Only a simulation, nothing recorded.",
+      "verdict": {
+        "YES": "It fits.",
+        "DEPENDS_ON_INCOME": "Only with the next income.",
+        "TIGHT": "It fits, but it is tight.",
+        "NO": "It does not fit.",
+        "UNKNOWN": "No way to tell."
+      },
+      "whyYes": "Free money goes from {{before}} to {{after}}.",
+      "whyIncome": "{{amount}} is missing and depends on the income of {{date}}.",
+      "whyIncomeToday": "{{amount}} is missing and depends on money that has not arrived.",
+      "whyTight": "At your usual pace, {{pace}} a month besides recurring expenses and installments, the account would go negative on {{date}}.",
+      "whyTightAnyway": "At your usual pace, {{pace}} a month besides recurring expenses and installments, the account would already go negative on {{date}} without it.",
+      "whyNo": "The account would go negative on {{date}}, counting only what is certain.",
+      "whyNoAnyway": "The account already goes negative on {{date}} without it.",
+      "whyUnknown": "The balance of {{name}} is missing.",
+      "whenSplit": "{{count}}x of {{amount}}, from {{first}} to {{last}}.",
+      "whenBill": "Leaves the account on {{date}}, with the bill.",
+      "whenToday": "Leaves the account today."
+    }
   }
 }

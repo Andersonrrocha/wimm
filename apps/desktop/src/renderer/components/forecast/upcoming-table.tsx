@@ -112,10 +112,14 @@ export function UpcomingTable({
                       />
                     </button>
                   ) : (
-                    <span className="block truncate">
-                      {e.type === 'BILL'
-                        ? t('forecast.bill', { card: e.description })
-                        : e.description}
+                    <span
+                      className={cn('block truncate', e.simulated && 'font-semibold text-accent')}
+                    >
+                      {e.simulated
+                        ? t('forecast.sim.thisPurchase')
+                        : e.type === 'BILL'
+                          ? t('forecast.bill', { card: e.description })
+                          : e.description}
                     </span>
                   )}
                 </td>

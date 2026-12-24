@@ -1,5 +1,5 @@
 import { format } from 'date-fns'
-import { useId, useMemo } from 'react'
+import { useEffect, useId, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   ComposedChart,
@@ -31,7 +31,7 @@ const label = { fill: 'var(--wm-text-muted)', fontSize: 12 }
 export function BalanceLine({
   forecast,
 }: {
-  forecast: Pick<ForecastResponse, 'today' | 'history' | 'series' | 'events' | 'lowest'>
+  forecast: Pick<ForecastResponse, 'today' | 'balance' | 'history' | 'series' | 'events' | 'lowest'>
 }): JSX.Element {
   const { t, i18n } = useTranslation()
   const locale = useMemo(() => dateFnsLocaleForLang(i18n.language), [i18n.language])
@@ -39,6 +39,13 @@ export function BalanceLine({
   const { today, lowest } = forecast
   // Recharts' own "auto" loses the dashes when motion is reduced.
   const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  // Drawn once from left to right; after that the line only follows the numbers.
+  const drawn = useRef(false)
+  useEffect(() => {
+    const timer = setTimeout(() => (drawn.current = true), 1100)
+    return () => clearTimeout(timer)
+  }, [])
 
   const points: Point[] = useMemo(
     () => [
@@ -52,7 +59,8 @@ export function BalanceLine({
       ...forecast.series.map((p) => ({
         date: p.date,
         balance: Number(p.balance),
-        past: p.date === today ? Number(p.balance) : null,
+        // What is still to leave today belongs to the dashed line.
+        past: p.date === today ? Number(forecast.balance) : null,
         ahead: Number(p.balance),
         events: forecast.events.filter((e) => e.date === p.date),
       })),
@@ -130,7 +138,9 @@ export function BalanceLine({
                       <span className="max-w-[200px] truncate">
                         {e.type === 'BILL'
                           ? t('forecast.bill', { card: e.description })
-                          : e.description}
+                          : e.simulated
+                            ? t('forecast.sim.thisPurchase')
+                            : e.description}
                       </span>
                       <span className="wm-num">
                         {e.type === 'INCOME' ? '+' : '−'}
@@ -150,7 +160,7 @@ export function BalanceLine({
             dot={false}
             activeDot={false}
             isAnimationActive={animate}
-            animationDuration={450}
+            animationDuration={drawn.current ? 300 : 450}
             animationEasing="ease-out"
           />
           <Line
@@ -169,8 +179,8 @@ export function BalanceLine({
               strokeWidth: 2,
             }}
             isAnimationActive={animate}
-            animationBegin={450}
-            animationDuration={650}
+            animationBegin={drawn.current ? 0 : 450}
+            animationDuration={drawn.current ? 300 : 650}
             animationEasing="ease-out"
           />
           {lowest ? (

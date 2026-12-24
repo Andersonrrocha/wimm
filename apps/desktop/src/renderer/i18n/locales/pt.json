@@ -729,8 +729,8 @@
     "inAccount": "Na conta hoje:",
     "editBalance": "Atualizar saldo",
     "dotsLegend": "Cada ponto vale {{amount}}: cheio está livre, vazado já tem dono.",
-    "dotsMissing": "Vermelho ainda não tem dinheiro.",
-    "later": "Nas faturas seguintes: {{amount}}.",
+    "dotsMissing": "Vermelho: falta.",
+    "later": "Faturas seguintes: {{amount}}.",
     "missing": "Fora da conta, por falta de saldo: {{names}}.",
     "bill": "Fatura {{card}}",
     "due": "vence {{date}}",
@@ -775,6 +775,38 @@
     "balanceUnknown": "Não sei",
     "balanceFailed": "Não foi possível salvar o saldo. Tente de novo.",
     "cancel": "Cancelar",
-    "detailOverdue": "Venceu {{due}}, sem pagamento registrado."
+    "detailOverdue": "Venceu {{due}}, sem pagamento registrado.",
+    "sim": {
+      "title": "Cabe essa compra?",
+      "hint": "Digite um valor para ver o que muda. Nada é gravado.",
+      "unreadable": "Não entendi esse valor. Use só números, como 1.200,50.",
+      "failed": "Não foi possível simular. Tente de novo.",
+      "installments": "Parcelas",
+      "source": "Pagar com",
+      "once": "À vista",
+      "clear": "Limpar simulação",
+      "thisPurchase": "Esta compra",
+      "free": "Livre para gastar, com esta compra",
+      "short": "Faltam para cobrir tudo, com esta compra",
+      "notRecorded": "Só simulação, nada gravado.",
+      "verdict": {
+        "YES": "Cabe.",
+        "DEPENDS_ON_INCOME": "Só cabe com a próxima entrada.",
+        "TIGHT": "Cabe, mas aperta.",
+        "NO": "Não cabe.",
+        "UNKNOWN": "Não dá para saber."
+      },
+      "whyYes": "O livre passa de {{before}} para {{after}}.",
+      "whyIncome": "Faltam {{amount}}, que dependem da entrada de {{date}}.",
+      "whyIncomeToday": "Faltam {{amount}}, que dependem de dinheiro que ainda não entrou.",
+      "whyTight": "No seu ritmo, de {{pace}} por mês fora contas fixas e parcelas, a conta ficaria negativa em {{date}}.",
+      "whyTightAnyway": "No seu ritmo, de {{pace}} por mês fora contas fixas e parcelas, a conta já ficaria negativa em {{date}}, mesmo sem ela.",
+      "whyNo": "A conta ficaria negativa em {{date}}, só com o que já é certo.",
+      "whyNoAnyway": "A conta já fica negativa em {{date}}, mesmo sem ela.",
+      "whyUnknown": "Falta o saldo de {{name}}.",
+      "whenSplit": "{{count}}x de {{amount}}, de {{first}} a {{last}}.",
+      "whenBill": "Sai da conta em {{date}}, na fatura.",
+      "whenToday": "Sai da conta hoje."
+    }
   }
 }

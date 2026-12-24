@@ -20,6 +20,12 @@ describe('layoutDots', () => {
     expect(free[5]!.x).toBeGreaterThan(free[4]!.x)
   })
 
+  it('tightens everything before starting a second row', () => {
+    const bills = ['a', 'b', 'c', 'd', 'e'].map((key) => ({ key, value: 500 }))
+    const { groups } = layoutDots([...bills, { key: 'trial', value: 4_000 }], 858)
+    expect(new Set(groups.map((g) => g.y))).toEqual(new Set([0]))
+  })
+
   it('shows a tiny bill as one dot and an empty group as none', () => {
     const { spots, groups } = layoutDots(
       [{ key: 'free', value: 0 }, { key: 'bill', value: 3 }, { key: 'other', value: 9_000 }],

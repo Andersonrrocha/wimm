@@ -8,12 +8,14 @@ import { BillDetail } from '../components/forecast/bill-detail'
 import { billKey } from '../components/forecast/bill-key'
 import { formatCurrency, formatDay, formatLongDay } from '../components/forecast/format'
 import { MoneyDots, type MoneyDotsGroup } from '../components/forecast/money-dots'
+import { PurchaseSimulator } from '../components/forecast/purchase-simulator'
 import { UpcomingTable } from '../components/forecast/upcoming-table'
 import type { QuickAddTab } from '../components/quick-add-modal'
 import { Button } from '../components/ui/button'
 import { cn } from '../lib/cn'
 import { dateFnsLocaleForLang } from '../lib/date-fns-locale'
 import { useForecast } from '../lib/use-forecast'
+import { useSimulation, type PurchaseToTry } from '../lib/use-simulation'
 import { useTweenedNumber } from '../lib/use-tweened-number'
 
 type OutletCtx = { openQuickAdd: (tab?: QuickAddTab) => void }
@@ -24,11 +26,18 @@ const strong = { b: <b className="font-semibold text-fg" /> }
 export function ForecastPage(): JSX.Element {
   const { t } = useTranslation()
   const { openQuickAdd } = useOutletContext<OutletCtx>()
-  const { data: forecast, isError, refetch } = useForecast()
+  const { data: real, isError, refetch } = useForecast()
+  const [purchase, setPurchase] = useState<PurchaseToTry | null>(null)
+  const trial = useSimulation(purchase)
   const [editing, setEditing] = useState(false)
   const [picked, setPicked] = useState<string | null>(null)
+  const tryPurchase = useCallback((next: PurchaseToTry | null) => {
+    setPurchase(next)
+    // Back to the bill the purchase lands on.
+    setPicked(null)
+  }, [])
 
-  if (!forecast) {
+  if (!real) {
     return (
       <div className="mx-auto flex max-w-container flex-col items-start gap-3 pt-2">
         <p className="m-0 text-wm-md text-fg-muted">
@@ -39,14 +48,34 @@ export function ForecastPage(): JSX.Element {
     )
   }
 
+  const simulation = (purchase && !trial.isError && trial.data) || null
+  const forecast = simulation?.forecast ?? real
   const bills = forecast.bills.filter((b) => b.items.length > 0)
-  const bill = bills.find((b) => billKey(b) === picked) ?? bills[0]
+  const bill =
+    bills.find((b) => billKey(b) === picked) ??
+    bills.find((b) => b.items.some((item) => item.simulated)) ??
+    bills[0]
   const editBalance =
     forecast.accounts.length > 0 ? () => setEditing(true) : () => openQuickAdd('source')
 
   return (
     <div className="mx-auto max-w-container">
-      <Hero forecast={forecast} onEditBalance={editBalance} onSelectBill={setPicked} />
+      <Hero
+        forecast={forecast}
+        simulated={simulation !== null && simulation.verdict !== 'UNKNOWN'}
+        onEditBalance={editBalance}
+        onSelectBill={setPicked}
+      />
+      {real.free !== null ? (
+        <PurchaseSimulator
+          forecast={real}
+          simulation={simulation}
+          pending={trial.isFetching}
+          failed={purchase !== null && trial.isError}
+          onChange={tryPurchase}
+          onEditBalance={editBalance}
+        />
+      ) : null}
       <div
         className={cn(
           'mt-7 grid border-t border-line',
@@ -74,10 +103,13 @@ export function ForecastPage(): JSX.Element {
 
 function Hero({
   forecast,
+  simulated,
   onEditBalance,
   onSelectBill,
 }: {
   forecast: ForecastResponse
+  /** The numbers include a purchase that was not made. */
+  simulated: boolean
   onEditBalance: () => void
   onSelectBill: (key: string) => void
 }): JSX.Element {
@@ -90,6 +122,12 @@ function Hero({
   const short = free !== null && free < 0
   const until = formatLongDay(forecast.until, locale)
   const missing = forecast.accounts.filter((a) => a.balance === null)
+  // Paid from the account, the purchase is a group of its own.
+  const trialCents = forecast.commitments.reduce(
+    (sum, e) => (e.simulated ? sum + Math.round(Number(e.amount) * 100) : sum),
+    0,
+  )
+  const commitments = Number(forecast.commitmentsTotal) - trialCents / 100
 
   const groups: MoneyDotsGroup[] = useMemo(
     () => [
@@ -115,12 +153,15 @@ function Hero({
           alert: b.status === 'OVERDUE',
           onSelect: () => onSelectBill(billKey(b)),
         })),
-      ...(Number(forecast.commitmentsTotal) > 0
+      ...(trialCents > 0
+        ? [{ key: 'trial', label: t('forecast.sim.thisPurchase'), value: trialCents / 100 }]
+        : []),
+      ...(commitments > 0
         ? [
             {
               key: 'commitments',
               label: t('forecast.commitments'),
-              value: Number(forecast.commitmentsTotal),
+              value: commitments,
               note: t('forecast.until', {
                 date: formatDay(forecast.until, locale),
               }),
@@ -128,7 +169,7 @@ function Hero({
           ]
         : []),
     ],
-    [forecast, free, locale, onSelectBill, t],
+    [forecast, free, trialCents, commitments, locale, onSelectBill, t],
   )
 
   const sentence = short
@@ -161,7 +202,15 @@ function Hero({
       ) : (
         <div>
           <h1 className="m-0 text-wm-md font-medium text-fg-muted">
-            {t(short ? 'forecast.short' : 'forecast.free')}
+            {t(
+              simulated
+                ? short
+                  ? 'forecast.sim.short'
+                  : 'forecast.sim.free'
+                : short
+                  ? 'forecast.short'
+                  : 'forecast.free',
+            )}
             <span
               className={cn(
                 'wm-num mb-1 mt-0.5 block whitespace-nowrap text-[3.5rem] font-semibold leading-[1.08] tracking-[-0.04em]',
