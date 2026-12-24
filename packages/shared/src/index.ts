@@ -146,6 +146,10 @@ export interface Source {
   closingDay?: number | null
   /** Calendar day (1–31). Set only when type is CREDIT_CARD. */
   dueDay?: number | null
+  /** Last stated balance, decimal string (may be negative). Null when unknown and on credit cards. */
+  balance?: string | null
+  /** yyyy-mm-dd the stated balance refers to. */
+  balanceAsOf?: string | null
   createdAt: string
   updatedAt: string
 }

@@ -7,10 +7,12 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
 } from '@nestjs/common'
 import { CurrentUser } from '../common/decorators/current-user.decorator'
 import type { JwtPayload } from '../auth/strategies/jwt.strategy'
 import { CreateSourceDto } from './dto/create-source.dto'
+import { SetSourceBalanceDto } from './dto/set-source-balance.dto'
 import { UpdateSourceDto } from './dto/update-source.dto'
 import { SourcesService } from './sources.service'
 
@@ -43,6 +45,15 @@ export class SourcesController {
     @Body() dto: UpdateSourceDto,
   ) {
     return this.sourcesService.updateForUser(user.sub, id, dto)
+  }
+
+  @Put(':id/balance')
+  setBalance(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SetSourceBalanceDto,
+  ) {
+    return this.sourcesService.setBalanceForUser(user.sub, id, dto)
   }
 
   @Delete(':id')

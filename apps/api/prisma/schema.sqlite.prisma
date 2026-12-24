@@ -75,6 +75,12 @@ model Source {
   closingDay     Int?
   /** Payment due day (1–31). Required when type is CREDIT_CARD; must be null otherwise. */
   dueDay         Int?
+  /** Balance the user (or a statement) stated for this account, in cents. NULL = unknown. Never set on a CREDIT_CARD. */
+  balanceCents   Int?
+  /** Calendar day (UTC midnight) the stated balance refers to; set together with `balanceCents`. */
+  balanceAsOf    DateTime?
+  /** When the balance was stated. Rows already recorded by then are part of it. */
+  balanceSetAt   DateTime?
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
   transactions   Transaction[]
