@@ -10,6 +10,7 @@ import { LoginPage } from './pages/login-page'
 import { RegisterPage } from './pages/register-page'
 import { OnboardingPage } from './pages/onboarding-page'
 import { DashboardPage } from './pages/dashboard-page'
+import { ForecastPage } from './pages/forecast-page'
 import { TransactionsPage } from './pages/transactions-page'
 import { ImportsPage } from './pages/imports-page'
 import { RecurrencesPage } from './pages/recurrences-page'
@@ -48,6 +49,7 @@ function App(): JSX.Element {
                 }
               >
                 <Route index element={<DashboardPage />} />
+                <Route path="forecast" element={<ForecastPage />} />
                 <Route path="transactions" element={<TransactionsPage />} />
                 <Route path="imports" element={<ImportsPage />} />
                 <Route path="recurrences" element={<RecurrencesPage />} />

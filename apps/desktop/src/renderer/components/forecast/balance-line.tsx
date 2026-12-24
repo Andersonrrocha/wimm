@@ -1,134 +1,233 @@
-import { format } from 'date-fns'
-import { useId, useMemo } from 'react'
-import { useTranslation } from 'react-i18next'
+import { format } from "date-fns";
+import { useId, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import {
-  Area,
-  AreaChart,
+  ComposedChart,
+  Line,
+  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
-} from 'recharts'
-import type { ForecastEvent, ForecastResponse } from '@wimm/shared'
-import { dateFnsLocaleForLang } from '../../lib/date-fns-locale'
-import { fromIsoDate } from '../../lib/dates'
-import { formatDay, formatMoney } from './format'
+} from "recharts";
+import type { ForecastEvent, ForecastResponse } from "@wimm/shared";
+import { dateFnsLocaleForLang } from "../../lib/date-fns-locale";
+import { fromIsoDate } from "../../lib/dates";
+import { formatCurrency, formatDay, formatWhole } from "./format";
 
 interface Point {
-  date: string
-  balance: number
-  events: ForecastEvent[]
+  date: string;
+  balance: number;
+  /** Solid up to today, dashed from it on; today belongs to both. */
+  past: number | null;
+  ahead: number | null;
+  events: ForecastEvent[];
 }
 
-const tick = { fill: 'var(--wm-text-muted)', fontSize: 11 }
+const label = { fill: "var(--wm-text-muted)", fontSize: 12 };
 
-/** Balance day by day, in steps: money moves on a date, not in between. */
+/** The balance day by day, in steps: money moves on a date, not in between. */
 export function BalanceLine({
   forecast,
 }: {
-  forecast: Pick<ForecastResponse, 'series' | 'events'>
+  forecast: Pick<
+    ForecastResponse,
+    "today" | "history" | "series" | "events" | "lowest"
+  >;
 }): JSX.Element {
-  const { t, i18n } = useTranslation()
-  const locale = useMemo(() => dateFnsLocaleForLang(i18n.language), [i18n.language])
-  const gradientId = useId()
+  const { t, i18n } = useTranslation();
+  const locale = useMemo(
+    () => dateFnsLocaleForLang(i18n.language),
+    [i18n.language],
+  );
+  const gradientId = useId();
+  const { today, lowest } = forecast;
+  // Recharts' own "auto" loses the dashes when motion is reduced.
+  const animate = !window.matchMedia("(prefers-reduced-motion: reduce)")
+    .matches;
 
   const points: Point[] = useMemo(
-    () =>
-      forecast.series.map((p) => ({
+    () => [
+      ...forecast.history.map((p) => ({
         date: p.date,
         balance: Number(p.balance),
+        past: Number(p.balance),
+        ahead: null,
+        events: [],
+      })),
+      ...forecast.series.map((p) => ({
+        date: p.date,
+        balance: Number(p.balance),
+        past: p.date === today ? Number(p.balance) : null,
+        ahead: Number(p.balance),
         events: forecast.events.filter((e) => e.date === p.date),
       })),
-    [forecast],
-  )
-  const values = points.map((p) => p.balance)
-  const max = Math.max(0, ...values)
-  const min = Math.min(0, ...values)
-  // Where zero falls between the highest and the lowest point.
-  const highest = Math.max(...values)
-  const crosses = highest > 0 && min < 0
-  const zeroAt = crosses ? `${(highest / (highest - min)) * 100}%` : '0%'
-  const line = crosses
-    ? `url(#${gradientId})`
-    : min < 0
-      ? 'var(--wm-negative)'
-      : 'var(--wm-text-muted)'
-  const monthStarts = points.filter((p, i) => i === 0 || p.date.endsWith('-01')).map((p) => p.date)
+    ],
+    [forecast, today],
+  );
+  const values = points.map((p) => p.balance);
+  const max = Math.max(0, ...values);
+  const min = Math.min(0, ...values);
+  const ahead = forecast.series.map((p) => Number(p.balance));
+  const top = Math.max(...ahead);
+  const bottom = Math.min(...ahead);
+  // Where zero falls between the highest and the lowest point ahead.
+  const zeroAt =
+    top > 0 && bottom < 0 ? `${(top / (top - bottom)) * 100}%` : null;
+  const monthStarts = points
+    .map((p) => p.date)
+    .filter((d) => d.endsWith("-01"));
+  const lowestIsLate =
+    lowest !== null && lowest.date.slice(0, 7) > today.slice(0, 7);
 
   return (
-    <div role="img" aria-label={t('forecast.lineAria')} className="h-[132px] w-full">
+    <div
+      role="img"
+      aria-label={t("forecast.lineAria")}
+      className="h-[190px] w-full"
+    >
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={points} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+        <ComposedChart
+          data={points}
+          margin={{ top: 20, right: 0, left: 0, bottom: 0 }}
+        >
           <defs>
             <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset={zeroAt} stopColor="var(--wm-text-muted)" />
-              <stop offset={zeroAt} stopColor="var(--wm-negative)" />
+              <stop offset={zeroAt ?? "0%"} stopColor="var(--wm-text)" />
+              <stop offset={zeroAt ?? "0%"} stopColor="var(--wm-negative)" />
             </linearGradient>
           </defs>
           <XAxis
             dataKey="date"
             ticks={monthStarts}
             tickFormatter={(d: string) => formatDay(d, locale)}
-            tick={tick}
+            tick={{ ...label, textAnchor: "start" }}
             axisLine={false}
             tickLine={false}
             interval={0}
           />
-          <YAxis
-            domain={[min, max]}
-            ticks={min < 0 ? [min, 0, max] : [0, max]}
-            tickFormatter={(v: number) =>
-              v.toLocaleString(i18n.language, { notation: 'compact', maximumFractionDigits: 1 })
-            }
-            tick={tick}
-            width={48}
-            axisLine={false}
-            tickLine={false}
+          <YAxis domain={[min, max]} hide />
+          <ReferenceLine
+            y={0}
+            stroke="var(--wm-border-strong)"
+            label={{
+              ...label,
+              value: formatCurrency(0),
+              position: "insideBottomLeft",
+              offset: 4,
+              dx: -4,
+            }}
           />
-          <ReferenceLine y={0} stroke="var(--wm-border-strong)" />
+          <ReferenceLine
+            x={today}
+            stroke="var(--wm-text-soft)"
+            label={{
+              ...label,
+              value: t("forecast.today"),
+              position: "top",
+              offset: 6,
+            }}
+          />
           <Tooltip
-            cursor={{ stroke: 'var(--wm-border-strong)' }}
+            cursor={{ stroke: "var(--wm-text-muted)" }}
             content={({ active, payload }) => {
-              const point = payload?.[0]?.payload as Point | undefined
-              const day = point && fromIsoDate(point.date)
-              if (!active || !point || !day) return null
+              const point = payload?.[0]?.payload as Point | undefined;
+              const day = point && fromIsoDate(point.date);
+              if (!active || !point || !day) return null;
               return (
-                <div className="rounded-sm border border-line bg-surface-2 px-2.5 py-2 text-wm-xs shadow-wm-raised">
+                <div className="rounded-sm border border-line-strong bg-surface-2 px-3 py-2 text-wm-sm shadow-wm-raised">
                   <div className="text-fg-muted">
-                    {format(day, 'EEE', { locale })}, {formatDay(point.date, locale)}
+                    {format(day, "EEEE", { locale })},{" "}
+                    {formatDay(point.date, locale)}
                   </div>
-                  <div className="wm-num text-wm-sm font-medium text-fg">
-                    {formatMoney(point.balance)}
+                  <div className="wm-num text-wm-lg font-semibold text-fg">
+                    {formatCurrency(point.balance)}
                   </div>
                   {point.events.map((e, i) => (
-                    <div key={i} className="flex justify-between gap-4 text-fg-muted">
-                      <span className="max-w-[180px] truncate">{e.description}</span>
+                    <div
+                      key={i}
+                      className="flex justify-between gap-5 text-fg-muted"
+                    >
+                      <span className="max-w-[200px] truncate">
+                        {e.type === "BILL"
+                          ? t("forecast.bill", { card: e.description })
+                          : e.description}
+                      </span>
                       <span className="wm-num">
-                        {e.type === 'INCOME' ? '+' : '−'}
-                        {formatMoney(e.amount)}
+                        {e.type === "INCOME" ? "+" : "−"}
+                        {formatWhole(e.amount)}
                       </span>
                     </div>
                   ))}
                 </div>
-              )
+              );
             }}
           />
-          <Area
+          <Line
             type="stepAfter"
-            dataKey="balance"
-            baseValue={0}
-            stroke={line}
-            strokeWidth={2}
-            fill={line}
-            fillOpacity={0.12}
-            activeDot={{ r: 4, fill: 'var(--wm-text)', stroke: 'var(--wm-surface-1)', strokeWidth: 2 }}
-            isAnimationActive="auto"
+            dataKey="past"
+            stroke="var(--wm-text)"
+            strokeWidth={1.75}
+            dot={false}
+            activeDot={false}
+            isAnimationActive={animate}
             animationDuration={450}
             animationEasing="ease-out"
           />
-        </AreaChart>
+          <Line
+            type="stepAfter"
+            dataKey="ahead"
+            stroke={
+              zeroAt
+                ? `url(#${gradientId})`
+                : bottom < 0
+                  ? "var(--wm-negative)"
+                  : "var(--wm-text)"
+            }
+            strokeWidth={1.75}
+            strokeDasharray="5 4"
+            dot={false}
+            activeDot={{
+              r: 4,
+              fill: "var(--wm-text)",
+              stroke: "var(--wm-bg)",
+              strokeWidth: 2,
+            }}
+            isAnimationActive={animate}
+            animationBegin={450}
+            animationDuration={650}
+            animationEasing="ease-out"
+          />
+          {lowest ? (
+            <ReferenceDot
+              x={lowest.date}
+              y={Number(lowest.balance)}
+              r={3.5}
+              fill={
+                Number(lowest.balance) < 0
+                  ? "var(--wm-negative)"
+                  : "var(--wm-text)"
+              }
+              stroke="var(--wm-bg)"
+              strokeWidth={2}
+              label={({ viewBox }: { viewBox: { x: number; y: number } }) => (
+                // Below the line, unless that is where the dates are.
+                <text
+                  x={viewBox.x + (lowestIsLate ? 0 : 8)}
+                  y={viewBox.y + (Number(lowest.balance) <= 0 ? -6 : 24)}
+                  textAnchor={lowestIsLate ? "end" : "start"}
+                  fill="var(--wm-text)"
+                  fontSize={13}
+                  fontWeight={500}
+                >
+                  {formatCurrency(lowest.balance)}
+                </text>
+              )}
+            />
+          ) : null}
+        </ComposedChart>
       </ResponsiveContainer>
     </div>
-  )
+  );
 }

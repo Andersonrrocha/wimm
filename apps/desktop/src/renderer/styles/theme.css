@@ -296,17 +296,22 @@
 /* ------------------------------------------------------------------ */
 
 @layer components {
-  /* One dot of the free-to-spend strip: solid is free, hollow is spoken for. */
+  /* One dot of the forecast: solid is free, hollow is spoken for. Position and
+     size come inline; a dot that changes owner travels to its new group. */
+  .wm-dot,
+  .wm-dot-label {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transition:
+      transform 550ms cubic-bezier(0.2, 0, 0.38, 0.9),
+      background-color 300ms,
+      border-color 300ms;
+  }
   .wm-dot {
-    width: 11px;
-    height: 11px;
     border-radius: var(--wm-radius-pill);
     border: 1.5px solid var(--wm-text-muted);
-    background: transparent;
-    animation: wm-fade-in var(--wm-motion-base) both;
-    transition:
-      background-color var(--wm-motion-base),
-      border-color var(--wm-motion-base);
+    animation: wm-fade-in 260ms both;
   }
   .wm-dot--free {
     border-color: var(--wm-accent);
@@ -314,11 +319,14 @@
   }
   .wm-dot--uncovered {
     border-color: var(--wm-negative);
-    border-style: dashed;
   }
-  /* Animation fill would win over a plain opacity, hence the filter. */
-  .wm-dot--dim {
-    filter: opacity(0.3);
+  .wm-dot-label {
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: left;
+    line-height: 1.35;
+    white-space: nowrap;
   }
 
   .wm-reveal {
@@ -327,6 +335,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .wm-dot,
+    .wm-dot-label,
     .wm-reveal {
       animation: none;
       transition: none;

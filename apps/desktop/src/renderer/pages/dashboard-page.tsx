@@ -28,7 +28,7 @@ import type {
   Transaction,
 } from "@wimm/shared";
 import { Plus } from "lucide-react";
-import { ForecastPanel } from "../components/forecast/forecast-panel";
+import { ForecastLine } from "../components/forecast/forecast-line";
 import { OpenCardBillsPanel } from "../components/open-card-bills-panel";
 import { useAuth } from "../context/auth-context";
 import { apiClient } from "../lib/api-client";
@@ -274,8 +274,6 @@ export function DashboardPage(): JSX.Element {
 
   return (
     <div style={styles.wrap}>
-      <ForecastPanel onNewAccount={() => openQuickAdd("source")} />
-
       <header style={styles.pageHeader}>
         <div>
           <div style={styles.pageEyebrow}>
@@ -362,6 +360,8 @@ export function DashboardPage(): JSX.Element {
           }
         />
       </section>
+
+      <ForecastLine />
 
       <section style={styles.commitmentsSection}>
         <Panel

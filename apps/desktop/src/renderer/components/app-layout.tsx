@@ -10,6 +10,7 @@ import { cn } from "../lib/cn";
 
 const NAV_KEYS: { to: string; labelKey: string; end?: boolean }[] = [
   { to: "/", labelKey: "nav.home", end: true },
+  { to: "/forecast", labelKey: "nav.forecast" },
   { to: "/transactions", labelKey: "nav.transactions" },
   { to: "/imports", labelKey: "nav.imports" },
   { to: "/recurrences", labelKey: "nav.recurrences" },
@@ -116,7 +117,7 @@ export function AppLayout(): JSX.Element {
             {t("layout.add")}
             <kbd
               className={cn(
-                "ml-0.5 inline-flex h-[1.34rem] shrink-0 items-center justify-center gap-0.5",
+                "ml-0.5 inline-flex max-lg:hidden h-[1.34rem] shrink-0 items-center justify-center gap-0.5",
                 "rounded-xs bg-black/30 px-2 text-[0.7rem] font-semibold leading-none",
                 "text-[#1a1a1a]",
               )}
@@ -128,7 +129,7 @@ export function AppLayout(): JSX.Element {
           </Button>
           {userBadgeLabel ? (
             <span
-              className="max-w-[180px] overflow-hidden text-ellipsis whitespace-nowrap rounded-sm border border-line-soft bg-surface-1 px-2 py-1 text-wm-xs text-fg-muted"
+              className="max-w-[180px] max-lg:hidden overflow-hidden text-ellipsis whitespace-nowrap rounded-sm border border-line-soft bg-surface-1 px-2 py-1 text-wm-xs text-fg-muted"
               title={userBadgeTitle}
             >
               @{userBadgeLabel}
