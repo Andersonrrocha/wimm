@@ -504,6 +504,90 @@ export interface OpenCardBillsResponse {
   errors: OpenCardBillError[]
 }
 
+/** An account (never a card) in the forecast. */
+export interface ForecastAccount {
+  sourceId: string
+  name: string
+  /** Balance now: the stated one plus what was recorded since. Null when never stated. */
+  balance: string | null
+  /** yyyy-mm-dd of the last stated balance. */
+  balanceAsOf: string | null
+}
+
+export interface ForecastBillItem {
+  /** yyyy-mm-dd */
+  date: string
+  description: string
+  amount: string
+  /** EXPENSE for a purchase, INCOME for a refund. */
+  kind: TransactionKind
+  installmentCurrent: number | null
+  installmentTotal: number | null
+  /** Not on the card yet: a recurring charge due before the bill closes. */
+  expected: boolean
+}
+
+/** A card bill that today's money already owes. */
+export interface ForecastBill {
+  sourceId: string
+  sourceName: string
+  /** yyyy-mm-dd */
+  closingDate: string
+  /** yyyy-mm-dd */
+  dueDate: string
+  /** OVERDUE: due since the balance was stated, with no payment recorded. */
+  status: 'OPEN' | 'CLOSED' | 'OVERDUE'
+  /** Purchases minus refunds. */
+  total: string
+  /** Payments to the card recorded after the bill closed. */
+  paid: string
+  /** What still has to leave the account. */
+  remaining: string
+  items: ForecastBillItem[]
+}
+
+export interface ForecastEvent {
+  /** yyyy-mm-dd */
+  date: string
+  type: 'INCOME' | 'EXPENSE' | 'BILL'
+  /** The card's name for a bill. */
+  description: string
+  amount: string
+  sourceId: string | null
+}
+
+export interface ForecastResponse {
+  /** yyyy-mm-dd */
+  today: string
+  accounts: ForecastAccount[]
+  /** Sum of the accounts with a stated balance; null when there is none. */
+  balance: string | null
+  /** balance - billsTotal - commitmentsTotal; null without a balance. May be negative. */
+  free: string | null
+  /** `free` spread over the days until `until`; zero when `free` is negative. */
+  freePerDay: string | null
+  /** yyyy-mm-dd: the next income, or the end of the month when none is expected. */
+  until: string
+  nextIncome: ForecastEvent | null
+  /** Bills holding purchases already made. */
+  bills: ForecastBill[]
+  billsTotal: string
+  /** Account expenses expected before `until`. */
+  commitments: ForecastEvent[]
+  commitmentsTotal: string
+  /** Installments already contracted on bills after the current ones. */
+  laterBillsTotal: string
+  /** Everything expected on the accounts until `horizonEnd`, by date. */
+  events: ForecastEvent[]
+  /** yyyy-mm-dd: end of next month. */
+  horizonEnd: string
+  /** End-of-day balance from today to `horizonEnd`; empty without a balance. */
+  series: Array<{ date: string; balance: string }>
+  lowest: { date: string; balance: string } | null
+  /** First day the balance goes below zero, if any. */
+  firstNegativeDate: string | null
+}
+
 export interface ReportSummaryResponse {
   income: string
   expense: string

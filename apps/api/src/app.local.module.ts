@@ -46,6 +46,7 @@ import { APP_GUARD } from '@nestjs/core'
 import { AiModule } from './ai/ai.module'
 import { CategoriesModule } from './categories/categories.module'
 import { CategorizationRulesModule } from './categorization-rules/categorization-rules.module'
+import { ForecastModule } from './forecast/forecast.module'
 import { ImportsModule } from './imports/imports.module'
 import {
   assertUsableOpenBrowser,
@@ -178,6 +179,7 @@ export class AppLocalModule {
         ImportsModule,
         RecurrencesModule,
         ReportsModule,
+        ForecastModule,
         AiModule,
         // Local-only: ChatGPT plan usage is licensed for open-source
         // projects and personal projects that run locally, which is what

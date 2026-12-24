@@ -10,6 +10,7 @@ import { AuthModule } from './auth/auth.module'
 import { JwtAuthGuard } from './auth/jwt-auth.guard'
 import { CategoriesModule } from './categories/categories.module'
 import { CategorizationRulesModule } from './categorization-rules/categorization-rules.module'
+import { ForecastModule } from './forecast/forecast.module'
 import { ImportsModule } from './imports/imports.module'
 import { PrismaModule } from './prisma/prisma.module'
 import { RecurrencesModule } from './recurrences/recurrences.module'
@@ -37,6 +38,7 @@ import { UsersModule } from './users/users.module'
     ImportsModule,
     RecurrencesModule,
     ReportsModule,
+    ForecastModule,
     AiModule,
     // ChatGPT plan usage for users granted CHATGPT_PLAN; the desktop signs in
     // and relays (see the module). Never reaches ai/local-only/.
