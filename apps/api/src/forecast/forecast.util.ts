@@ -57,6 +57,8 @@ export type ForecastTransaction = {
   expectedDueDate: Date | null
   installmentCurrent: number | null
   installmentTotal: number | null
+  /** A purchase being tried out: still ahead, even when dated today. */
+  simulated?: boolean
 }
 
 export type ForecastRecurrence = {
@@ -82,6 +84,8 @@ export type ForecastInput = {
   /** Fingerprints of recurrence rows that already exist as transactions. */
   generatedFingerprints: ReadonlySet<string>
   cardPayments: CardPayment[]
+  /** How far to look; the end of next month when absent. */
+  horizonEnd?: string
 }
 
 type Anchor = { asOf: string; setAt: Date }
@@ -162,7 +166,7 @@ function pendingOccurrences(
 
 export function computeForecast(input: ForecastInput): ForecastResponse {
   const { today, now, sources, transactions, recurrences } = input
-  const horizonEnd = endOfMonth(today, 1)
+  const horizonEnd = input.horizonEnd ?? endOfMonth(today, 1)
   const cards = new Map(
     sources
       .filter((s) => s.type === SourceType.CREDIT_CARD && s.closingDay != null && s.dueDay != null)
@@ -190,7 +194,8 @@ export function computeForecast(input: ForecastInput): ForecastResponse {
 
   // The instant matters too: an evening row in Brazil is already tomorrow in UTC.
   const happened = (t: ForecastTransaction): boolean =>
-    toUtcDateKey(t.occurredAt) <= today || t.occurredAt.getTime() <= now.getTime()
+    !t.simulated &&
+    (toUtcDateKey(t.occurredAt) <= today || t.occurredAt.getTime() <= now.getTime())
 
   // --- Balance today -------------------------------------------------------
   const balances = new Map<string, number>()
@@ -246,6 +251,7 @@ export function computeForecast(input: ForecastInput): ForecastResponse {
         installmentCurrent: t.installmentCurrent,
         installmentTotal: t.installmentTotal,
         expected: false,
+        ...(t.simulated && { simulated: true }),
       },
       -signed(t),
     )
@@ -359,6 +365,7 @@ export function computeForecast(input: ForecastInput): ForecastResponse {
       description: t.description,
       cents: t.amountCents,
       sourceId: t.sourceId,
+      ...(t.simulated && { simulated: true }),
     })
   }
   const order = { INCOME: 0, BILL: 1, EXPENSE: 2 }

@@ -525,6 +525,8 @@ export interface ForecastBillItem {
   installmentTotal: number | null
   /** Not on the card yet: a recurring charge due before the bill closes. */
   expected: boolean
+  /** The purchase being simulated; it is not recorded anywhere. */
+  simulated?: boolean
 }
 
 /** A card bill that today's money already owes. */
@@ -556,6 +558,8 @@ export interface ForecastEvent {
   sourceId: string | null
   /** What the accounts hold right after it; null without a balance. */
   balanceAfter: string | null
+  /** The purchase being simulated; it is not recorded anywhere. */
+  simulated?: boolean
 }
 
 export interface ForecastResponse {
@@ -590,6 +594,28 @@ export interface ForecastResponse {
   lowest: { date: string; balance: string } | null
   /** First day the balance goes below zero, if any. */
   firstNegativeDate: string | null
+}
+
+/**
+ * NO: the accounts go below zero counting only what is certain.
+ * TIGHT: they do once everyday spending goes on as usual.
+ * DEPENDS_ON_INCOME: it takes money that has not arrived yet.
+ * UNKNOWN: the paying account, or every account, has no stated balance.
+ */
+export type SimulationVerdict = 'YES' | 'DEPENDS_ON_INCOME' | 'TIGHT' | 'NO' | 'UNKNOWN'
+
+export interface ForecastSimulationResponse {
+  verdict: SimulationVerdict
+  /** When the money leaves the accounts, one entry per installment. */
+  payments: Array<{ date: string; amount: string }>
+  /** Day behind a NO or TIGHT verdict, else null. */
+  negativeDate: string | null
+  /** The same day without the purchase; equal when the purchase is not the cause. */
+  negativeDateWithout: string | null
+  /** Usual monthly spending besides recurrences and installments; null without history. */
+  everydayPerMonth: string | null
+  /** The forecast as it would be with the purchase. */
+  forecast: ForecastResponse
 }
 
 export interface ReportSummaryResponse {

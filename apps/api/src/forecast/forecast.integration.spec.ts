@@ -167,6 +167,65 @@ describe('ForecastService (SQLite)', () => {
     expect(paid.bills[0]).toMatchObject({ status: 'CLOSED', remaining: '0.00' })
   })
 
+  it('tries a purchase out without recording it', async () => {
+    const now = new Date(Date.UTC(2026, 5, 10, 12))
+    await prisma.source.update({
+      where: { id: account },
+      data: {
+        balanceCents: 100_000,
+        balanceAsOf: new Date(Date.UTC(2026, 5, 9)),
+        balanceSetAt: new Date(Date.UTC(2026, 5, 9, 12)),
+      },
+    })
+    const spend = (description: string, amount: number, occurredAt: string) =>
+      transactions.createForUser(USER, {
+        kind: TransactionKind.EXPENSE,
+        amount,
+        description,
+        occurredAt: `${occurredAt}T12:00:00.000Z`,
+        sourceId: account,
+      })
+    await spend('Market', 100, '2026-04-10')
+    await spend('Market', 200, '2026-05-10')
+    await spend(' gym ', 500, '2026-05-12')
+    // Too old, and the current month, which is not over.
+    await spend('Market', 900, '2026-02-10')
+    await spend('Market', 50, '2026-06-02')
+    await recurrences.createForUser(USER, {
+      kind: TransactionKind.EXPENSE,
+      amount: 10,
+      description: 'Gym',
+      frequency: RecurrenceFrequency.MONTHLY,
+      startDate: '2026-06-12',
+      endMode: RecurrenceEndMode.INDEFINITE,
+      sourceId: account,
+    })
+    const rows = await prisma.transaction.count()
+
+    const r = await forecast.simulateForUser(
+      USER,
+      { amount: 100, installments: 3, sourceId: card },
+      now,
+    )
+    // The gym is a recurrence already, so it is not everyday spending.
+    expect(r.everydayPerMonth).toBe('150.00')
+    expect(r.payments).toEqual([
+      { date: '2026-07-10', amount: '33.34' },
+      { date: '2026-08-10', amount: '33.33' },
+      { date: '2026-09-10', amount: '33.33' },
+    ])
+    expect(r).toMatchObject({ verdict: 'YES', forecast: { billsTotal: '33.34' } })
+    expect(await prisma.transaction.count()).toBe(rows)
+
+    const tryIt = (over: object) =>
+      forecast.simulateForUser(USER, { amount: 10, sourceId: account, ...over }, now)
+    await expect(tryIt({ installments: 2 })).rejects.toBeInstanceOf(BadRequestException)
+    await expect(tryIt({ sourceId: randomUUID() })).rejects.toBeInstanceOf(NotFoundException)
+    await expect(
+      forecast.simulateForUser('user-2', { amount: 10, sourceId: account }, now),
+    ).rejects.toBeInstanceOf(NotFoundException)
+  })
+
   it("uses the client's day only when it is a plausible today", async () => {
     const now = new Date(Date.UTC(2026, 5, 5, 1))
     expect((await forecast.forUser(USER, '2026-06-04', now)).today).toBe('2026-06-04')
