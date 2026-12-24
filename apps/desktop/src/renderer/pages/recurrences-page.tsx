@@ -129,6 +129,7 @@ export function RecurrencesPage(): JSX.Element {
     },
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['recurrences'] })
+      await qc.invalidateQueries({ queryKey: ['reports'] })
       setDescription('')
       setAmount('')
     },
@@ -154,6 +155,7 @@ export function RecurrencesPage(): JSX.Element {
     },
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['recurrences'] })
+      await qc.invalidateQueries({ queryKey: ['reports'] })
     },
   })
 
@@ -167,6 +169,7 @@ export function RecurrencesPage(): JSX.Element {
     },
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['recurrences'] })
+      await qc.invalidateQueries({ queryKey: ['reports'] })
     },
   })
 

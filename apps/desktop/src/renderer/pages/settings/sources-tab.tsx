@@ -42,7 +42,10 @@ export function SourcesTab({ onNewSource }: SourcesTabProps): JSX.Element {
     mutationFn: async (id: string) => {
       await apiClient.delete(`/sources/${id}`)
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['sources'] }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['sources'] })
+      void qc.invalidateQueries({ queryKey: ['reports'] })
+    },
   })
 
   return (

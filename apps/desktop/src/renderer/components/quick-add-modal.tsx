@@ -415,6 +415,7 @@ function SourceForm({ onDone }: { onDone: () => void }): JSX.Element {
     },
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['sources'] })
+      await qc.invalidateQueries({ queryKey: ['reports'] })
       onDone()
     },
   })

@@ -296,6 +296,43 @@
 /* ------------------------------------------------------------------ */
 
 @layer components {
+  /* One dot of the free-to-spend strip: solid is free, hollow is spoken for. */
+  .wm-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: var(--wm-radius-pill);
+    border: 1.5px solid var(--wm-text-muted);
+    background: transparent;
+    animation: wm-fade-in var(--wm-motion-base) both;
+    transition:
+      background-color var(--wm-motion-base),
+      border-color var(--wm-motion-base);
+  }
+  .wm-dot--free {
+    border-color: var(--wm-accent);
+    background: var(--wm-accent);
+  }
+  .wm-dot--uncovered {
+    border-color: var(--wm-negative);
+    border-style: dashed;
+  }
+  /* Animation fill would win over a plain opacity, hence the filter. */
+  .wm-dot--dim {
+    filter: opacity(0.3);
+  }
+
+  .wm-reveal {
+    animation: wm-rise var(--wm-motion-base) both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wm-dot,
+    .wm-reveal {
+      animation: none;
+      transition: none;
+    }
+  }
+
   /* Matches subtitle / text-fg-muted; class hook beats inherited input color */
   .wm-text-field::placeholder {
     color: var(--wm-text-muted);

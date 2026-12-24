@@ -575,7 +575,7 @@ export interface ForecastResponse {
   /** Account expenses expected before `until`. */
   commitments: ForecastEvent[]
   commitmentsTotal: string
-  /** Installments already contracted on bills after the current ones. */
+  /** Installments and recurring charges on bills after the current ones. */
   laterBillsTotal: string
   /** Everything expected on the accounts until `horizonEnd`, by date. */
   events: ForecastEvent[]

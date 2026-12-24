@@ -249,6 +249,28 @@ describe('AppLocalModule (behavioral, boots the real local composition root)', (
       const afterBody = await after.json()
       expect(afterBody).toHaveLength(1)
       expect(afterBody[0].id).toBe(createdBody.id)
+
+      // The forecast follows the stated balance, null included: the pipe must
+      // not turn "unknown" into zero.
+      const setBalance = (balance: number | null) =>
+        fetch(`${baseUrl}/sources/${createdBody.id}/balance`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            [SESSION_TOKEN_HEADER]: TEST_SESSION_TOKEN,
+          },
+          body: JSON.stringify({ balance }),
+        })
+      const free = async () => {
+        const res = await fetch(`${baseUrl}/forecast`, {
+          headers: { [SESSION_TOKEN_HEADER]: TEST_SESSION_TOKEN },
+        })
+        return ((await res.json()) as { free: string | null }).free
+      }
+      expect((await setBalance(120.5)).status).toBe(200)
+      expect(await free()).toBe('120.50')
+      expect((await setBalance(null)).status).toBe(200)
+      expect(await free()).toBeNull()
     })
   })
 
