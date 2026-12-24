@@ -1,6 +1,6 @@
-import { format } from "date-fns";
-import { useId, useMemo } from "react";
-import { useTranslation } from "react-i18next";
+import { format } from 'date-fns'
+import { useId, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   ComposedChart,
   Line,
@@ -10,42 +10,35 @@ import {
   Tooltip,
   XAxis,
   YAxis,
-} from "recharts";
-import type { ForecastEvent, ForecastResponse } from "@wimm/shared";
-import { dateFnsLocaleForLang } from "../../lib/date-fns-locale";
-import { fromIsoDate } from "../../lib/dates";
-import { formatCurrency, formatDay, formatWhole } from "./format";
+} from 'recharts'
+import type { ForecastEvent, ForecastResponse } from '@wimm/shared'
+import { dateFnsLocaleForLang } from '../../lib/date-fns-locale'
+import { fromIsoDate } from '../../lib/dates'
+import { formatCurrency, formatDay, formatWhole } from './format'
 
 interface Point {
-  date: string;
-  balance: number;
+  date: string
+  balance: number
   /** Solid up to today, dashed from it on; today belongs to both. */
-  past: number | null;
-  ahead: number | null;
-  events: ForecastEvent[];
+  past: number | null
+  ahead: number | null
+  events: ForecastEvent[]
 }
 
-const label = { fill: "var(--wm-text-muted)", fontSize: 12 };
+const label = { fill: 'var(--wm-text-muted)', fontSize: 12 }
 
 /** The balance day by day, in steps: money moves on a date, not in between. */
 export function BalanceLine({
   forecast,
 }: {
-  forecast: Pick<
-    ForecastResponse,
-    "today" | "history" | "series" | "events" | "lowest"
-  >;
+  forecast: Pick<ForecastResponse, 'today' | 'history' | 'series' | 'events' | 'lowest'>
 }): JSX.Element {
-  const { t, i18n } = useTranslation();
-  const locale = useMemo(
-    () => dateFnsLocaleForLang(i18n.language),
-    [i18n.language],
-  );
-  const gradientId = useId();
-  const { today, lowest } = forecast;
+  const { t, i18n } = useTranslation()
+  const locale = useMemo(() => dateFnsLocaleForLang(i18n.language), [i18n.language])
+  const gradientId = useId()
+  const { today, lowest } = forecast
   // Recharts' own "auto" loses the dashes when motion is reduced.
-  const animate = !window.matchMedia("(prefers-reduced-motion: reduce)")
-    .matches;
+  const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   const points: Point[] = useMemo(
     () => [
@@ -65,44 +58,33 @@ export function BalanceLine({
       })),
     ],
     [forecast, today],
-  );
-  const values = points.map((p) => p.balance);
-  const max = Math.max(0, ...values);
-  const min = Math.min(0, ...values);
-  const ahead = forecast.series.map((p) => Number(p.balance));
-  const top = Math.max(...ahead);
-  const bottom = Math.min(...ahead);
+  )
+  const values = points.map((p) => p.balance)
+  const max = Math.max(0, ...values)
+  const min = Math.min(0, ...values)
+  const ahead = forecast.series.map((p) => Number(p.balance))
+  const top = Math.max(...ahead)
+  const bottom = Math.min(...ahead)
   // Where zero falls between the highest and the lowest point ahead.
-  const zeroAt =
-    top > 0 && bottom < 0 ? `${(top / (top - bottom)) * 100}%` : null;
-  const monthStarts = points
-    .map((p) => p.date)
-    .filter((d) => d.endsWith("-01"));
-  const lowestIsLate =
-    lowest !== null && lowest.date.slice(0, 7) > today.slice(0, 7);
+  const zeroAt = top > 0 && bottom < 0 ? `${(top / (top - bottom)) * 100}%` : null
+  const monthStarts = points.map((p) => p.date).filter((d) => d.endsWith('-01'))
+  const lowestIsLate = lowest !== null && lowest.date.slice(0, 7) > today.slice(0, 7)
 
   return (
-    <div
-      role="img"
-      aria-label={t("forecast.lineAria")}
-      className="h-[190px] w-full"
-    >
+    <div role="img" aria-label={t('forecast.lineAria')} className="h-[190px] w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart
-          data={points}
-          margin={{ top: 20, right: 0, left: 0, bottom: 0 }}
-        >
+        <ComposedChart data={points} margin={{ top: 20, right: 0, left: 0, bottom: 0 }}>
           <defs>
             <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset={zeroAt ?? "0%"} stopColor="var(--wm-text)" />
-              <stop offset={zeroAt ?? "0%"} stopColor="var(--wm-negative)" />
+              <stop offset={zeroAt ?? '0%'} stopColor="var(--wm-text)" />
+              <stop offset={zeroAt ?? '0%'} stopColor="var(--wm-negative)" />
             </linearGradient>
           </defs>
           <XAxis
             dataKey="date"
             ticks={monthStarts}
             tickFormatter={(d: string) => formatDay(d, locale)}
-            tick={{ ...label, textAnchor: "start" }}
+            tick={{ ...label, textAnchor: 'start' }}
             axisLine={false}
             tickLine={false}
             interval={0}
@@ -114,7 +96,7 @@ export function BalanceLine({
             label={{
               ...label,
               value: formatCurrency(0),
-              position: "insideBottomLeft",
+              position: 'insideBottomLeft',
               offset: 4,
               dx: -4,
             }}
@@ -124,44 +106,40 @@ export function BalanceLine({
             stroke="var(--wm-text-soft)"
             label={{
               ...label,
-              value: t("forecast.today"),
-              position: "top",
+              value: t('forecast.today'),
+              position: 'top',
               offset: 6,
             }}
           />
           <Tooltip
-            cursor={{ stroke: "var(--wm-text-muted)" }}
+            cursor={{ stroke: 'var(--wm-text-muted)' }}
             content={({ active, payload }) => {
-              const point = payload?.[0]?.payload as Point | undefined;
-              const day = point && fromIsoDate(point.date);
-              if (!active || !point || !day) return null;
+              const point = payload?.[0]?.payload as Point | undefined
+              const day = point && fromIsoDate(point.date)
+              if (!active || !point || !day) return null
               return (
                 <div className="rounded-sm border border-line-strong bg-surface-2 px-3 py-2 text-wm-sm shadow-wm-raised">
                   <div className="text-fg-muted">
-                    {format(day, "EEEE", { locale })},{" "}
-                    {formatDay(point.date, locale)}
+                    {format(day, 'EEEE', { locale })}, {formatDay(point.date, locale)}
                   </div>
                   <div className="wm-num text-wm-lg font-semibold text-fg">
                     {formatCurrency(point.balance)}
                   </div>
                   {point.events.map((e, i) => (
-                    <div
-                      key={i}
-                      className="flex justify-between gap-5 text-fg-muted"
-                    >
+                    <div key={i} className="flex justify-between gap-5 text-fg-muted">
                       <span className="max-w-[200px] truncate">
-                        {e.type === "BILL"
-                          ? t("forecast.bill", { card: e.description })
+                        {e.type === 'BILL'
+                          ? t('forecast.bill', { card: e.description })
                           : e.description}
                       </span>
                       <span className="wm-num">
-                        {e.type === "INCOME" ? "+" : "−"}
+                        {e.type === 'INCOME' ? '+' : '−'}
                         {formatWhole(e.amount)}
                       </span>
                     </div>
                   ))}
                 </div>
-              );
+              )
             }}
           />
           <Line
@@ -179,19 +157,15 @@ export function BalanceLine({
             type="stepAfter"
             dataKey="ahead"
             stroke={
-              zeroAt
-                ? `url(#${gradientId})`
-                : bottom < 0
-                  ? "var(--wm-negative)"
-                  : "var(--wm-text)"
+              zeroAt ? `url(#${gradientId})` : bottom < 0 ? 'var(--wm-negative)' : 'var(--wm-text)'
             }
             strokeWidth={1.75}
             strokeDasharray="5 4"
             dot={false}
             activeDot={{
               r: 4,
-              fill: "var(--wm-text)",
-              stroke: "var(--wm-bg)",
+              fill: 'var(--wm-text)',
+              stroke: 'var(--wm-bg)',
               strokeWidth: 2,
             }}
             isAnimationActive={animate}
@@ -204,11 +178,7 @@ export function BalanceLine({
               x={lowest.date}
               y={Number(lowest.balance)}
               r={3.5}
-              fill={
-                Number(lowest.balance) < 0
-                  ? "var(--wm-negative)"
-                  : "var(--wm-text)"
-              }
+              fill={Number(lowest.balance) < 0 ? 'var(--wm-negative)' : 'var(--wm-text)'}
               stroke="var(--wm-bg)"
               strokeWidth={2}
               label={({ viewBox }: { viewBox: { x: number; y: number } }) => (
@@ -216,7 +186,7 @@ export function BalanceLine({
                 <text
                   x={viewBox.x + (lowestIsLate ? 0 : 8)}
                   y={viewBox.y + (Number(lowest.balance) <= 0 ? -6 : 24)}
-                  textAnchor={lowestIsLate ? "end" : "start"}
+                  textAnchor={lowestIsLate ? 'end' : 'start'}
                   fill="var(--wm-text)"
                   fontSize={13}
                   fontWeight={500}
@@ -229,5 +199,5 @@ export function BalanceLine({
         </ComposedChart>
       </ResponsiveContainer>
     </div>
-  );
+  )
 }

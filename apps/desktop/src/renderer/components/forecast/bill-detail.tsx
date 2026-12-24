@@ -1,12 +1,12 @@
-import { useMemo } from "react";
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
-import type { ForecastBill } from "@wimm/shared";
-import { cn } from "../../lib/cn";
-import { dateFnsLocaleForLang } from "../../lib/date-fns-locale";
-import { descriptionShowsInstallment } from "../../lib/installment-label";
-import { billKey } from "./bill-key";
-import { formatCurrency, formatDay, formatExact } from "./format";
+import { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
+import type { ForecastBill } from '@wimm/shared'
+import { cn } from '../../lib/cn'
+import { dateFnsLocaleForLang } from '../../lib/date-fns-locale'
+import { descriptionShowsInstallment } from '../../lib/installment-label'
+import { billKey } from './bill-key'
+import { formatCurrency, formatDay, formatExact } from './format'
 
 /** The purchases one bill is made of, with the other bills a click away. */
 export function BillDetail({
@@ -14,28 +14,25 @@ export function BillDetail({
   bill,
   onSelect,
 }: {
-  bills: ForecastBill[];
-  bill: ForecastBill;
-  onSelect: (key: string) => void;
+  bills: ForecastBill[]
+  bill: ForecastBill
+  onSelect: (key: string) => void
 }): JSX.Element {
-  const { t, i18n } = useTranslation();
-  const locale = useMemo(
-    () => dateFnsLocaleForLang(i18n.language),
-    [i18n.language],
-  );
-  const day = (d: string): string => formatDay(d, locale);
-  const selected = billKey(bill);
+  const { t, i18n } = useTranslation()
+  const locale = useMemo(() => dateFnsLocaleForLang(i18n.language), [i18n.language])
+  const day = (d: string): string => formatDay(d, locale)
+  const selected = billKey(bill)
 
   return (
     <>
       {bills.length > 1 ? (
         <div
           role="group"
-          aria-label={t("forecast.billsAria")}
+          aria-label={t('forecast.billsAria')}
           className="flex max-w-full gap-0.5 self-start overflow-x-auto rounded-md bg-surface-1 p-[3px]"
         >
           {bills.map((b) => {
-            const key = billKey(b);
+            const key = billKey(b)
             return (
               <button
                 key={key}
@@ -43,16 +40,15 @@ export function BillDetail({
                 aria-pressed={key === selected}
                 onClick={() => onSelect(key)}
                 className={cn(
-                  "h-9 whitespace-nowrap rounded-sm border-0 px-3 text-wm-sm transition-colors duration-wm-fast",
+                  'h-9 whitespace-nowrap rounded-sm border-0 px-3 text-wm-sm transition-colors duration-wm-fast',
                   key === selected
-                    ? "bg-surface-3 font-medium text-fg"
-                    : "bg-transparent text-fg-muted hover:text-fg",
+                    ? 'bg-surface-3 font-medium text-fg'
+                    : 'bg-transparent text-fg-muted hover:text-fg',
                 )}
               >
-                {b.sourceName}{" "}
-                <span className="text-fg-muted">{day(b.dueDate)}</span>
+                {b.sourceName} <span className="text-fg-muted">{day(b.dueDate)}</span>
               </button>
-            );
+            )
           })}
         </div>
       ) : null}
@@ -61,7 +57,7 @@ export function BillDetail({
         <div>
           <div className="flex items-baseline justify-between gap-4">
             <h2 className="m-0 text-wm-lg font-semibold tracking-tight">
-              {t("forecast.bill", { card: bill.sourceName })}
+              {t('forecast.bill', { card: bill.sourceName })}
             </h2>
             <span className="wm-num text-wm-xl font-semibold">
               {formatCurrency(bill.remaining)}
@@ -69,24 +65,24 @@ export function BillDetail({
           </div>
           <p
             className={cn(
-              "m-0 mt-1 text-wm-md",
-              bill.status === "OVERDUE" ? "text-warning" : "text-fg-muted",
+              'm-0 mt-1 text-wm-md',
+              bill.status === 'OVERDUE' ? 'text-warning' : 'text-fg-muted',
             )}
           >
-            {bill.status === "OPEN"
-              ? t("forecast.detailOpen", {
+            {bill.status === 'OPEN'
+              ? t('forecast.detailOpen', {
                   closing: day(bill.closingDate),
                   due: day(bill.dueDate),
                 })
-              : bill.status === "CLOSED"
-                ? t("forecast.detailClosed", { due: day(bill.dueDate) })
-                : t("forecast.detailOverdue", { due: day(bill.dueDate) })}
+              : bill.status === 'CLOSED'
+                ? t('forecast.detailClosed', { due: day(bill.dueDate) })
+                : t('forecast.detailOverdue', { due: day(bill.dueDate) })}
           </p>
-          {bill.status === "OVERDUE" ? (
+          {bill.status === 'OVERDUE' ? (
             <p className="m-0 mt-1 text-wm-md text-fg-muted">
-              {t("forecast.overdueHelp")}{" "}
+              {t('forecast.overdueHelp')}{' '}
               <Link to="/transactions" className="wm-link">
-                {t("forecast.goTransactions")}
+                {t('forecast.goTransactions')}
               </Link>
             </p>
           ) : null}
@@ -108,37 +104,30 @@ export function BillDetail({
                   item.installmentTotal,
                 ) ? (
                   <span className="ml-2 text-wm-sm text-fg-muted">
-                    {t("forecast.installment", {
+                    {t('forecast.installment', {
                       current: item.installmentCurrent,
                       total: item.installmentTotal,
                     })}
                   </span>
                 ) : null}
                 {item.expected ? (
-                  <span className="ml-2 text-wm-sm text-fg-muted">
-                    {t("forecast.expected")}
-                  </span>
+                  <span className="ml-2 text-wm-sm text-fg-muted">{t('forecast.expected')}</span>
                 ) : null}
               </span>
-              <span
-                className={cn(
-                  "wm-num",
-                  item.kind === "INCOME" && "text-positive",
-                )}
-              >
-                {item.kind === "INCOME" ? "+" : ""}
+              <span className={cn('wm-num', item.kind === 'INCOME' && 'text-positive')}>
+                {item.kind === 'INCOME' ? '+' : ''}
                 {formatExact(item.amount)}
               </span>
             </li>
           ))}
           {Number(bill.paid) > 0 ? (
             <li className="flex min-h-11 items-center justify-between gap-3 border-t border-line text-fg-muted">
-              <span>{t("forecast.alreadyPaid")}</span>
+              <span>{t('forecast.alreadyPaid')}</span>
               <span className="wm-num">{formatExact(-Number(bill.paid))}</span>
             </li>
           ) : null}
         </ul>
       </div>
     </>
-  );
+  )
 }
