@@ -1,15 +1,19 @@
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/cn'
+import { useTweenedNumber } from '../../lib/use-tweened-number'
+import { Sparkline } from './sparkline'
 
 interface KpiCardProps {
+  /** Tells this counter from the others; it counts up only the first time. */
+  id: string
   label: string
-  value: string
+  /** Null shows a dash: still loading, or nothing to calculate. */
+  value: number | null
+  format: (value: number) => string
   hint?: ReactNode
-  /** Main accent color for the value text; defaults to plain foreground. */
   tone?: 'default' | 'positive' | 'negative' | 'accent'
-  /** Optional decorative indicator rendered at top-right (e.g., trend chip). */
-  adornment?: ReactNode
-  loading?: boolean
+  /** The same measure over time, drawn beside the number. */
+  trend?: { values: number[]; label: string; color: string }
 }
 
 const toneClass: Record<NonNullable<KpiCardProps['tone']>, string> = {
@@ -19,40 +23,33 @@ const toneClass: Record<NonNullable<KpiCardProps['tone']>, string> = {
   accent: 'text-accent',
 }
 
-/**
- * High-density KPI card used on the dashboard. Keeps numbers tabular,
- * uses one-line label in caps and a large value below.
- */
+/** One headline number on its own plate. */
 export function KpiCard({
+  id,
   label,
   value,
+  format,
   hint,
   tone = 'default',
-  adornment,
-  loading,
+  trend,
 }: KpiCardProps): JSX.Element {
+  const shown = useTweenedNumber(value, `kpi:${id}`)
   return (
-    <div className="flex min-h-[116px] flex-col gap-2 rounded-md border border-line-soft bg-surface-1 px-5 pb-4 pt-[18px]">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-wm-xs uppercase tracking-label text-fg-muted">
-          {label}
+    <div data-glass className="flex flex-col gap-1 px-[18px] pb-3.5 pt-4">
+      <span className="text-wm-sm text-fg-muted">{label}</span>
+      <div className="flex min-h-[34px] items-end justify-between gap-2">
+        <span
+          className={cn(
+            'wm-num whitespace-nowrap text-[1.62rem] font-semibold leading-[1.2] tracking-[-0.025em]',
+            toneClass[tone],
+          )}
+        >
+          <span aria-hidden>{shown === null ? '—' : format(shown)}</span>
+          <span className="sr-only">{value === null ? '—' : format(value)}</span>
         </span>
-        {adornment}
+        {trend && trend.values.length > 1 ? <Sparkline {...trend} /> : null}
       </div>
-      <div
-        className={cn(
-          'font-semibold tabular-nums',
-          'text-[1.7rem] leading-[1.1] tracking-[-0.02em]',
-          toneClass[tone],
-        )}
-      >
-        {loading ? '—' : value}
-      </div>
-      {hint ? (
-        <div className="flex items-center gap-1.5 text-wm-xs text-fg-muted">
-          {hint}
-        </div>
-      ) : null}
+      {hint ? <span className="text-wm-xs text-fg-muted">{hint}</span> : null}
     </div>
   )
 }

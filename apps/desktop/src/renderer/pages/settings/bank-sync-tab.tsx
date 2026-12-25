@@ -231,7 +231,7 @@ function ItemCard({
   const healthy = item.status === 'UPDATED' && !item.errorCode
 
   return (
-    <div className="rounded-sm border border-line bg-surface-2 p-3">
+    <div className="rounded-sm border border-line-soft bg-well p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="text-wm-sm font-medium text-fg">

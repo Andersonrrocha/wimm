@@ -104,7 +104,7 @@ export function ProfileSwitcher(): JSX.Element | null {
             return (
               <li
                 key={profile.id}
-                className="flex items-center justify-between gap-2 rounded-sm border border-line bg-surface-2 px-3 py-2"
+                className="flex items-center justify-between gap-2 rounded-sm border border-line-soft bg-well px-3 py-2"
               >
                 <span className="text-wm-sm text-fg">
                   {profile.name}

@@ -26,7 +26,12 @@ module.exports = {
   // this list previously stopped at the renderer -- which is how
   // `verify-local-only-ai-in-package.cjs` kept a blind spot that passed on
   // any non-empty archive listing.
-  roots: ['<rootDir>/src/main', '<rootDir>/src/renderer/lib', '<rootDir>/scripts'],
+  roots: [
+    '<rootDir>/src/main',
+    '<rootDir>/src/renderer/lib',
+    '<rootDir>/src/renderer/glass',
+    '<rootDir>/scripts',
+  ],
   testMatch: ['**/*.spec.ts'],
   transform: {
     '^.+\\.ts$': [

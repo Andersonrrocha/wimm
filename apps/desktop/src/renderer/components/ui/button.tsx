@@ -28,11 +28,11 @@ const sizes: Record<ButtonSize, string> = {
 
 const variants: Record<ButtonVariant, string> = {
   primary:
-    "bg-accent text-[#faf9f7] shadow-wm-soft hover:bg-accent-hover hover:text-white",
+    "bg-accent-fill text-white shadow-wm-soft hover:bg-accent-fill-hover",
   ghost:
-    "bg-surface-1 text-[#f2f2f7] border-line hover:bg-surface-2 hover:border-line-strong hover:text-white",
+    "bg-surface-1 text-fg border-line-soft hover:bg-surface-2 hover:border-line-strong hover:text-white",
   subtle:
-    "bg-transparent text-[#d4d5de] hover:bg-surface-2 hover:text-[#f5f5fa]",
+    "bg-transparent text-fg-muted hover:bg-surface-2 hover:text-fg",
   danger:
     "bg-transparent text-[#ffb3b3] border-[rgba(255,160,160,0.45)] hover:bg-negative-soft hover:text-[#ffd6d6]",
 };

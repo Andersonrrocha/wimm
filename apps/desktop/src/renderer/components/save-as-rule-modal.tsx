@@ -72,7 +72,7 @@ export function SaveAsRuleModal({
             type="text"
             value={pattern}
             onChange={(e) => setPattern(e.target.value)}
-            className="w-full rounded-sm border border-line bg-surface-2 px-3 py-2 text-wm-sm text-fg focus:border-accent focus:outline-none"
+            className="w-full rounded-sm border border-line-soft bg-well px-3 py-2 text-wm-sm text-fg focus:border-accent focus:outline-none"
             placeholder={t('saveAsRule.patternPlaceholder')}
             disabled={saving}
             autoFocus

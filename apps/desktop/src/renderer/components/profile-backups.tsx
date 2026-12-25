@@ -182,7 +182,7 @@ export function ProfileBackupsSection(): JSX.Element | null {
       ) : (
         <div className="mt-3 flex flex-col gap-5">
           {/* --- Export --------------------------------------------------- */}
-          <div className="rounded-sm border border-line bg-surface-2 p-3">
+          <div className="rounded-sm border border-line-soft bg-well p-3">
             <h4 className="m-0 text-wm-sm font-medium text-fg">{t('settings.backups.exportTitle')}</h4>
             <p className="mt-1.5 text-wm-sm text-fg-muted">{t('settings.backups.exportBody')}</p>
             <p className="mt-1.5 text-wm-xs text-fg-muted">{t('settings.backups.exportAiKeyNotice')}</p>
@@ -198,7 +198,7 @@ export function ProfileBackupsSection(): JSX.Element | null {
           </div>
 
           {/* --- Restore ---------------------------------------------------- */}
-          <div className="rounded-sm border border-line bg-surface-2 p-3">
+          <div className="rounded-sm border border-line-soft bg-well p-3">
             <h4 className="m-0 text-wm-sm font-medium text-fg">{t('settings.backups.restoreTitle')}</h4>
             <p className="mt-1.5 text-wm-sm text-fg-muted">{t('settings.backups.restoreBody')}</p>
 
@@ -290,7 +290,7 @@ function BackupList({
   const { t } = useTranslation()
   return (
     <div>
-      <p className="m-0 text-wm-xs font-medium uppercase tracking-wide text-fg-muted">{title}</p>
+      <p className="m-0 text-wm-sm font-medium text-fg-muted">{title}</p>
       <ul className="m-0 mt-1.5 flex list-none flex-col gap-2 p-0">
         {entries.map((backup) => (
           <li

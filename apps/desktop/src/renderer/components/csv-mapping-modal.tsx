@@ -385,11 +385,11 @@ export function CsvMappingModal({
     >
       <div className="flex flex-col gap-5">
         {hasSavedMapping ? (
-          <p className="m-0 rounded-sm border border-line-soft bg-surface-2 px-3 py-2 text-wm-sm text-fg-muted">
+          <p className="m-0 rounded-sm border border-line-soft bg-well px-3 py-2 text-wm-sm text-fg-muted">
             {t('imports.mapping.editingSaved')}
           </p>
         ) : proposal ? (
-          <p className="m-0 flex flex-wrap items-center gap-2 rounded-sm border border-line-soft bg-surface-2 px-3 py-2 text-wm-sm text-fg-muted">
+          <p className="m-0 flex flex-wrap items-center gap-2 rounded-sm border border-line-soft bg-well px-3 py-2 text-wm-sm text-fg-muted">
             <Badge variant={confidenceBadgeVariant(proposal.overallConfidence)}>
               {t(`imports.mapping.confidenceBadge.${proposal.overallConfidence}`)}
             </Badge>
@@ -638,7 +638,7 @@ export function CsvMappingModal({
 
         {rawPreviewRows.length > 0 ? (
           <div>
-            <p className="mb-1.5 text-wm-xs uppercase tracking-label text-fg-muted">
+            <p className="mb-1.5 text-wm-sm text-fg-muted">
               {t('imports.mapping.rawPreviewTitle')}
             </p>
             <div className="max-h-40 overflow-auto rounded-sm border border-line-soft">
@@ -674,14 +674,14 @@ export function CsvMappingModal({
 
         {applyResult && applyResult.warnings.length > 0 ? (
           <div>
-            <p className="mb-1.5 text-wm-xs uppercase tracking-label text-fg-muted">
+            <p className="mb-1.5 text-wm-sm text-fg-muted">
               {t('imports.mapping.warningsTitle', { count: applyResult.warnings.length })}
             </p>
             <ul className="m-0 flex max-h-40 list-none flex-col gap-2 overflow-auto pl-0 text-wm-sm">
               {applyResult.warnings.map((w, i) => {
                 const kind = classifyCsvMappingWarning(w.code)
                 return (
-                  <li key={`${w.code}-${i}`} className="rounded-sm border border-line-soft bg-surface-2 px-2.5 py-2">
+                  <li key={`${w.code}-${i}`} className="rounded-sm border border-line-soft bg-well px-2.5 py-2">
                     <div className="flex items-center gap-2">
                       <Badge variant={kind === 'imported' ? 'positive' : 'warning'}>
                         {kind === 'imported'
@@ -699,7 +699,7 @@ export function CsvMappingModal({
         ) : null}
 
         <div>
-          <p className="mb-1.5 text-wm-xs uppercase tracking-label text-fg-muted">
+          <p className="mb-1.5 text-wm-sm text-fg-muted">
             {t('imports.mapping.parsedPreviewTitle', {
               count: applyResult?.rows.length ?? 0,
             })}

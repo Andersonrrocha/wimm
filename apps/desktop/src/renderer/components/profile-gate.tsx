@@ -78,7 +78,7 @@ export function ProfileGate({ children }: { children: ReactNode }): JSX.Element 
 
 function ProfileGateLoadingScreen(): JSX.Element {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-surface-app">
+    <div className="flex min-h-screen items-center justify-center">
       <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-accent" aria-hidden />
     </div>
   )

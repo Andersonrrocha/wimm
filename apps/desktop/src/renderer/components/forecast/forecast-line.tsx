@@ -19,7 +19,8 @@ export function ForecastLine(): JSX.Element | null {
   return (
     <Link
       to="/forecast"
-      className="flex items-center gap-x-3 rounded-md px-[18px] py-1.5 text-wm-sm text-fg-muted no-underline transition-colors duration-wm-fast hover:bg-surface-1"
+      data-glass
+      className="flex items-center gap-x-3 px-[18px] py-2.5 text-wm-sm text-fg-muted no-underline transition-colors duration-wm-fast hover:bg-surface-1"
     >
       <span className="whitespace-nowrap">
         {t(free < 0 ? 'forecast.short' : 'forecast.free')}{' '}

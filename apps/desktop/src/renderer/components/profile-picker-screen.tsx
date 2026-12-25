@@ -44,7 +44,7 @@ export function ProfilePickerScreen({ profiles, onOpened }: ProfilePickerScreenP
 
   return (
     <div className={authScreenClassName}>
-      <div className={authCardClassName}>
+      <div data-glass className={authCardClassName}>
         <AuthBrand />
         <h1 className="text-center text-wm-lg font-medium text-fg">
           {t('profiles.picker.title')}

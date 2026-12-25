@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '../../lib/cn'
+import { useEntranceDelay } from '../../glass/motion'
 import { assignDots, layoutDots, type DotLayout, type PlacedDot } from '../../lib/dot-groups'
 import { formatCurrency } from './format'
 
@@ -27,6 +28,7 @@ export function MoneyDots({
   missing: number
   onUnit: (unit: number) => void
 }): JSX.Element {
+  const delay = useEntranceDelay()
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   useEffect(() => {
@@ -67,7 +69,7 @@ export function MoneyDots({
             width: layout!.size,
             height: layout!.size,
             transform: `translate(${dot.x}px, ${dot.y}px)`,
-            animationDelay: `${Math.min(420, dot.x * 0.5)}ms`,
+            animationDelay: `${delay + Math.min(420, dot.x * 0.5)}ms`,
             transitionDelay: dot.moved ? `${(movedCount++ % 12) * 14}ms` : '0ms',
           }}
         />

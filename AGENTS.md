@@ -149,7 +149,12 @@ Project-level skills live in `.claude/skills/`. Invoke them at the moments below
 ### `frontend-design`
 Invoke **before** starting any UI-heavy module to lock the visual direction.
 - Mandatory before M1 (mobile theme + UI primitives).
-- The established direction is *"financial terminal / editorial"* — dark, dense, tabular, single warm accent. Do not drift.
+- **Desktop:** *"liquid glass at dusk"* — glass plates over one warm landscape, tabular numbers, single warm accent. Text and data stay calm; the glass is for containers only.
+  - A container gets its plate from `data-glass` (drawn by `renderer/glass/`) or, when it floats or sticks, from the `wm-glass*` utilities. Never put a plate inside a plate: use `bg-well`.
+  - Motion explains a change, plays once and respects reduced motion. Nothing animates while idle.
+  - The landscape's colors live in `renderer/glass/engine.ts`; every other color stays in `theme.css`.
+- **Mobile:** still *"financial terminal / editorial"* (dark, dense, tabular, single warm accent) until the glass is brought there.
+- Do not drift.
 
 ### `design-system`
 Invoke **after** UI work to audit and prevent drift.

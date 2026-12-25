@@ -57,7 +57,7 @@ export function LoginPage(): JSX.Element {
 
   return (
     <div className={authScreenClassName}>
-      <div className={authCardClassName}>
+      <div data-glass className={authCardClassName}>
         <AuthBrand />
         <AuthForm
           onSubmit={handleSubmit}

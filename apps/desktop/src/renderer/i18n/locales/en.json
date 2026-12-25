@@ -484,6 +484,7 @@
       "net": "Net",
       "netHintPositive": "Positive balance",
       "netHintNegative": "Negative balance",
+      "trend": "Month by month in {{year}}",
       "savingsRate": "Savings rate",
       "savingsNoIncome": "No income in range",
       "savingsHint": "Net ÷ Income"

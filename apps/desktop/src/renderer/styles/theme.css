@@ -1,8 +1,10 @@
 /*
  * WIMM design tokens.
  *
- * Direction: "financial terminal / editorial" — dense, calm, tabular.
- * One warm accent; semantic positive/negative; restrained neutrals.
+ * Direction: "liquid glass at dusk" — plates of glass over a landscape, with
+ * dense, calm, tabular content on them. One warm accent; semantic
+ * positive/negative. Glass is for containers only: text, chart marks and the
+ * selected item stay opaque.
  *
  * Architecture (Tailwind v4, CSS-first):
  *   1. `:root` hosts the canonical design tokens as CSS custom properties
@@ -23,46 +25,61 @@
   color-scheme: dark;
 
   /* Palette ------------------------------------------------------------- */
-  --wm-bg: #0a0a0c;
-  --wm-bg-raised: #0f0f12;
-  --wm-surface-1: #131317;
-  --wm-surface-2: #181820;
-  --wm-surface-3: #1f1f28;
+  --wm-bg: #0f0b12;
+  --wm-bg-raised: #17121a;
+  /* On glass: a control, the same control hovered, the selected one. */
+  --wm-surface-1: rgba(255, 255, 255, 0.07);
+  --wm-surface-2: rgba(255, 255, 255, 0.12);
+  --wm-surface-3: rgba(255, 255, 255, 0.18);
+  /* Sunken: fields, tracks, boxes inside a plate. */
+  --wm-well: rgba(0, 0, 0, 0.26);
+  /* Drawn by CSS: the menu, whatever floats, and every plate without WebGL. */
+  --wm-glass: rgba(26, 21, 28, 0.66);
+  --wm-glass-float: rgba(30, 24, 32, 0.86);
+  --wm-glass-blur: blur(22px) saturate(1.3);
+  --wm-glass-rim:
+    inset 1px 1px 0 rgba(255, 238, 226, 0.26),
+    inset -1px -1px 0 rgba(255, 238, 226, 0.11),
+    inset 0 10px 22px -14px rgba(255, 238, 226, 0.2);
 
-  --wm-border: #26262e;
-  --wm-border-soft: #1d1d24;
-  --wm-border-strong: #33333d;
+  --wm-border: rgba(255, 255, 255, 0.14);
+  --wm-border-soft: rgba(255, 255, 255, 0.1);
+  --wm-border-strong: rgba(255, 255, 255, 0.28);
 
-  --wm-text: #ececf0;
-  --wm-text-muted: #8a8a95;
-  --wm-text-soft: #5a5a63;
+  --wm-text: #f6f2f1;
+  --wm-text-muted: #cdc5c8;
+  --wm-text-soft: #a79ea3;
 
   --wm-accent: #ff6a3d;
   --wm-accent-hover: #ff7d55;
   --wm-accent-soft: rgba(255, 106, 61, 0.14);
+  /* Under white text, where the accent itself is too light to read on. */
+  --wm-accent-fill: #cf4516;
+  --wm-accent-fill-hover: #dc4f1f;
 
-  --wm-positive: #5ccf9a;
+  --wm-positive: #6fdca8;
   --wm-positive-soft: rgba(92, 207, 154, 0.14);
-  --wm-negative: #ff7676;
+  --wm-negative: #ff8f8a;
   --wm-negative-soft: rgba(255, 118, 118, 0.14);
   --wm-neutral: #8ab4f8;
   --wm-neutral-soft: rgba(138, 180, 248, 0.14);
   --wm-warning: #ffc66d;
 
-  /* Chart palette (muted, intentional) */
-  --wm-chart-1: #ff6a3d;
-  --wm-chart-2: #ffa066;
-  --wm-chart-3: #ffc088;
-  --wm-chart-4: #8ab4f8;
-  --wm-chart-5: #5ccf9a;
-  --wm-chart-6: #b794f4;
-  --wm-chart-other: #4a4a54;
+  /* Chart palette, in the order it is assigned. */
+  --wm-chart-1: #e8592f;
+  --wm-chart-2: #4f8fe8;
+  --wm-chart-3: #2ba574;
+  --wm-chart-4: #9a6fe0;
+  --wm-chart-5: #c98a1b;
+  --wm-chart-6: #d65f9a;
+  --wm-chart-other: #8b858c;
 
   /* Radii --------------------------------------------------------------- */
-  --wm-radius-xs: 4px;
-  --wm-radius-sm: 6px;
-  --wm-radius-md: 10px;
-  --wm-radius-lg: 14px;
+  --wm-radius-xs: 5px;
+  --wm-radius-sm: 10px;
+  --wm-radius-md: 14px;
+  /* The plate; glass/engine.ts draws the same radius. */
+  --wm-radius-lg: 20px;
   --wm-radius-pill: 999px;
 
   /* Typography ---------------------------------------------------------- */
@@ -72,9 +89,9 @@
   --wm-font-mono:
     "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --wm-fs-xs: 0.72rem;
-  --wm-fs-sm: 0.82rem;
-  --wm-fs-md: 0.92rem;
+  --wm-fs-xs: 0.78rem;
+  --wm-fs-sm: 0.86rem;
+  --wm-fs-md: 0.94rem;
   --wm-fs-lg: 1rem;
   --wm-fs-xl: 1.25rem;
   --wm-fs-2xl: 1.6rem;
@@ -91,8 +108,8 @@
   --wm-motion-base: 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
 
   /* Layout -------------------------------------------------------------- */
-  --wm-header-h: 56px;
   --wm-container-max: 1400px;
+  --wm-gap: 14px;
 }
 
 /*
@@ -108,6 +125,8 @@
   --color-surface-2: var(--wm-surface-2);
   --color-surface-3: var(--wm-surface-3);
 
+  --color-well: var(--wm-well);
+
   --color-fg: var(--wm-text);
   --color-fg-muted: var(--wm-text-muted);
   --color-fg-soft: var(--wm-text-soft);
@@ -119,6 +138,8 @@
   --color-accent: var(--wm-accent);
   --color-accent-hover: var(--wm-accent-hover);
   --color-accent-soft: var(--wm-accent-soft);
+  --color-accent-fill: var(--wm-accent-fill);
+  --color-accent-fill-hover: var(--wm-accent-fill-hover);
 
   --color-positive: var(--wm-positive);
   --color-positive-soft: var(--wm-positive-soft);
@@ -176,10 +197,6 @@
 /* Custom utilities                                                    */
 /* ------------------------------------------------------------------ */
 
-@utility h-header {
-  height: var(--wm-header-h);
-}
-
 @utility duration-wm-fast {
   transition-duration: 140ms;
 }
@@ -194,6 +211,24 @@
 
 @utility shadow-wm-raised {
   box-shadow: var(--wm-shadow-raised);
+}
+
+/* Glass drawn by CSS, for what the canvas cannot be under: see --wm-glass. */
+@utility wm-glass {
+  background: var(--wm-glass);
+  box-shadow: var(--wm-glass-rim), 0 10px 26px rgba(0, 0, 0, 0.3);
+  backdrop-filter: var(--wm-glass-blur);
+}
+
+@utility wm-glass-float {
+  background: var(--wm-glass-float);
+  box-shadow: var(--wm-glass-rim), var(--wm-shadow-raised);
+  backdrop-filter: var(--wm-glass-blur);
+}
+
+/* Text straight on the landscape. */
+@utility wm-on-scene {
+  text-shadow: 0 1px 12px rgba(10, 6, 14, 0.65);
 }
 
 /*
@@ -253,12 +288,18 @@
     font-family: var(--wm-font-sans);
     font-size: var(--wm-fs-md);
     line-height: var(--wm-lh-normal);
-    background: var(--wm-bg);
     color: var(--wm-text);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.005em;
+    overflow-x: clip;
+  }
+
+  /* What shows in the scrollbar's strip, beside the landscape. */
+  html {
+    background: #24141b;
+    scrollbar-gutter: stable;
   }
 
   button {
@@ -271,15 +312,18 @@
     height: 10px;
   }
   ::-webkit-scrollbar-track {
-    background: var(--wm-bg);
+    background: transparent;
+  }
+  html::-webkit-scrollbar-track {
+    background: linear-gradient(#1b1930, #55272f 14vh, #3c1d27 42vh, #17111c);
   }
   ::-webkit-scrollbar-thumb {
-    background: #25252e;
+    background: rgba(255, 255, 255, 0.2) padding-box;
     border-radius: 10px;
-    border: 2px solid var(--wm-bg);
+    border: 2px solid transparent;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #353540;
+    background-color: rgba(255, 255, 255, 0.34);
   }
 
   /* Unified focus ring — kept as :where() so specificity stays at zero */
@@ -296,6 +340,160 @@
 /* ------------------------------------------------------------------ */
 
 @layer components {
+  /* Stage and plates --------------------------------------------------- */
+  .wm-stage {
+    position: relative;
+    isolation: isolate;
+    min-height: 100vh;
+  }
+  .wm-stage__canvas {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: -1;
+    width: 100%;
+    pointer-events: none;
+  }
+  [data-glass] {
+    border-radius: var(--wm-radius-lg);
+  }
+  :root[data-glass-mode="css"] .wm-stage__canvas {
+    display: none;
+  }
+  :root[data-glass-mode="css"] .wm-stage {
+    background:
+      radial-gradient(60vw 44vh at 58% 6vh, rgba(255, 128, 66, 0.5), transparent 70%),
+      linear-gradient(#141726, #7a3527 13vh, #42202a 34vh, #17111c 90vh);
+  }
+  :root[data-glass-mode="css"] [data-glass] {
+    background: var(--wm-glass);
+    box-shadow: var(--wm-glass-rim), 0 10px 26px rgba(0, 0, 0, 0.3);
+  }
+
+  /* Menu ----------------------------------------------------------------- */
+  .wm-rail {
+    position: sticky;
+    top: var(--wm-gap);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 208px;
+    height: calc(100vh - 2 * var(--wm-gap));
+    flex: none;
+    padding: 18px 12px 12px;
+    border-radius: var(--wm-radius-lg);
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .wm-rail__links {
+    position: relative;
+    display: grid;
+    gap: 2px;
+  }
+  .wm-rail__link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    height: 42px;
+    padding: 0 12px;
+    border-radius: var(--wm-radius-md);
+    color: var(--wm-text-muted);
+    font-size: var(--wm-fs-md);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color var(--wm-motion-fast);
+  }
+  .wm-rail__link:hover,
+  .wm-rail__link[aria-current] {
+    color: var(--wm-text);
+  }
+  .wm-rail__link[aria-current] {
+    font-weight: 600;
+  }
+  /* Stretches towards the new item and shrinks on arrival, like a drop: the
+     leading edge starts at once, the other one follows. */
+  .wm-rail__pill {
+    --lead: 260ms cubic-bezier(0.3, 0.9, 0.3, 1);
+    --trail: 300ms cubic-bezier(0.3, 0.9, 0.3, 1) 70ms;
+    position: absolute;
+    left: 0;
+    right: 0;
+    border-radius: var(--wm-radius-md);
+    background: var(--wm-surface-3);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      0 3px 10px rgba(0, 0, 0, 0.18);
+  }
+  .wm-rail__pill[data-dir="down"] {
+    transition:
+      top var(--trail),
+      bottom var(--lead);
+  }
+  .wm-rail__pill[data-dir="up"] {
+    transition:
+      top var(--lead),
+      bottom var(--trail);
+  }
+  @media (max-width: 1119px) {
+    .wm-rail {
+      width: 64px;
+      padding-inline: 10px;
+    }
+    .wm-rail__link {
+      justify-content: center;
+      padding: 0;
+    }
+    .wm-rail__wide {
+      display: none;
+    }
+  }
+  @media (min-width: 1120px) {
+    .wm-rail__narrow {
+      display: none;
+    }
+  }
+
+  /* Screens ---------------------------------------------------------------- */
+  .wm-screen {
+    transition: opacity 110ms ease-out;
+  }
+  .wm-screen[data-leaving] {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* The title sits on the landscape: it waits for the old plates to move away. */
+  .wm-screen header:not([data-glass] *) {
+    animation: wm-fade 220ms ease-out 130ms backwards;
+  }
+  @keyframes wm-fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* Charts: marks grow from where they start, in a wave ------------------- */
+  .wm-bar {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: wm-grow-y 420ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  }
+  .wm-meter {
+    transform-origin: 0 50%;
+    animation: wm-grow-x 560ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+    transition: width 420ms cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
+  .wm-pop {
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+    animation: wm-pop 260ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  }
+  .wm-spark {
+    stroke-dasharray: 1 1;
+    animation: wm-draw 560ms cubic-bezier(0.45, 0, 0.3, 1) both;
+  }
+
   /* One dot of the forecast: solid is free, hollow is spoken for. Position and
      size come inline; a dot that changes owner travels to its new group. */
   .wm-dot,
@@ -311,7 +509,7 @@
   .wm-dot {
     border-radius: var(--wm-radius-pill);
     border: 1.5px solid var(--wm-text-muted);
-    animation: wm-fade-in 260ms both;
+    animation: wm-pop 260ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
   }
   .wm-dot--free {
     border-color: var(--wm-accent);
@@ -336,7 +534,14 @@
   @media (prefers-reduced-motion: reduce) {
     .wm-dot,
     .wm-dot-label,
-    .wm-reveal {
+    .wm-reveal,
+    .wm-bar,
+    .wm-meter,
+    .wm-pop,
+    .wm-spark,
+    .wm-screen,
+    .wm-screen header,
+    .wm-rail__pill[data-dir] {
       animation: none;
       transition: none;
     }
@@ -357,8 +562,9 @@
     padding: 0.55rem 0.7rem;
     border-radius: var(--wm-radius-sm);
     border: 1px solid var(--wm-border);
-    background: var(--wm-surface-2);
+    background: var(--wm-well);
     color: var(--wm-text);
+    letter-spacing: normal;
     font-size: var(--wm-fs-md);
     font-family: inherit;
     line-height: 1.2;
@@ -377,7 +583,6 @@
   .wm-select-trigger:focus-visible {
     outline: none;
     border-color: var(--wm-accent);
-    background: var(--wm-surface-3);
   }
   .wm-select-trigger[data-placeholder] {
     color: var(--wm-text-muted);
@@ -406,10 +611,10 @@
   }
 
   .wm-select-content {
-    background: var(--wm-surface-1);
-    border: 1px solid var(--wm-border);
+    background: var(--wm-glass-float);
     border-radius: var(--wm-radius-md);
-    box-shadow: var(--wm-shadow-raised);
+    box-shadow: var(--wm-glass-rim), var(--wm-shadow-raised);
+    backdrop-filter: var(--wm-glass-blur);
     overflow: hidden;
     min-width: var(--radix-select-trigger-width);
     max-height: min(320px, var(--radix-select-content-available-height));
@@ -485,10 +690,10 @@
 
   /* Popover + DayPicker ---------------------------------------------- */
   .wm-popover {
-    background: var(--wm-surface-1);
-    border: 1px solid var(--wm-border);
+    background: var(--wm-glass-float);
     border-radius: var(--wm-radius-md);
-    box-shadow: var(--wm-shadow-raised);
+    box-shadow: var(--wm-glass-rim), var(--wm-shadow-raised);
+    backdrop-filter: var(--wm-glass-blur);
     padding: 10px;
     z-index: 120;
     animation: wm-rise var(--wm-motion-base);
@@ -498,9 +703,7 @@
   .wm-modal-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(6, 6, 9, 0.7);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
+    background: rgba(8, 5, 11, 0.5);
     display: flex;
     align-items: flex-start;
     justify-content: center;
@@ -511,10 +714,10 @@
 
   .wm-modal {
     width: min(560px, 100%);
-    background: var(--wm-surface-1);
-    border: 1px solid var(--wm-border);
+    background: var(--wm-glass-float);
     border-radius: var(--wm-radius-lg);
-    box-shadow: var(--wm-shadow-raised);
+    box-shadow: var(--wm-glass-rim), var(--wm-shadow-raised);
+    backdrop-filter: var(--wm-glass-blur);
     animation: wm-rise var(--wm-motion-base);
     max-height: 88vh;
     display: flex;
@@ -565,10 +768,11 @@
     display: flex;
     gap: 2px;
     padding: 4px;
-    background: var(--wm-surface-2);
-    border: 1px solid var(--wm-border-soft);
     border-radius: var(--wm-radius-md);
     width: fit-content;
+    background: var(--wm-glass);
+    box-shadow: var(--wm-glass-rim);
+    backdrop-filter: var(--wm-glass-blur);
   }
 
   .wm-tab {
@@ -593,10 +797,7 @@
 
   /* Table ------------------------------------------------------------ */
   .wm-table-wrap {
-    border: 1px solid var(--wm-border-soft);
-    border-radius: var(--wm-radius-md);
-    overflow: hidden;
-    background: var(--wm-surface-1);
+    overflow: auto;
   }
 
   .wm-table {
@@ -609,11 +810,8 @@
     text-align: left;
     padding: 10px 14px;
     font-size: var(--wm-fs-xs);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
     color: var(--wm-text-muted);
-    background: var(--wm-surface-2);
-    border-bottom: 1px solid var(--wm-border-soft);
+    border-bottom: 1px solid var(--wm-border);
     font-weight: 500;
   }
 
@@ -632,7 +830,11 @@
     transition: background var(--wm-motion-fast);
   }
   .wm-table tbody tr:hover {
-    background: var(--wm-surface-2);
+    background: var(--wm-surface-1);
+  }
+
+  .wm-table :is(th, td):first-child {
+    padding-left: 18px;
   }
 
   .wm-table__actions {
@@ -744,7 +946,7 @@
 }
 
 .wm-daypicker .rdp-selected .rdp-day_button {
-  background: var(--wm-accent);
+  background: var(--wm-accent-fill);
   color: var(--wm-text);
   font-weight: 600;
 }
@@ -787,6 +989,34 @@
 /* ------------------------------------------------------------------ */
 /* Keyframes — globally available (not layer-scoped)                   */
 /* ------------------------------------------------------------------ */
+
+@keyframes wm-pop {
+  from {
+    opacity: 0;
+    scale: 0;
+  }
+}
+
+@keyframes wm-grow-x {
+  from {
+    scale: 0 1;
+  }
+}
+
+@keyframes wm-grow-y {
+  from {
+    scale: 1 0;
+  }
+}
+
+@keyframes wm-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
 
 @keyframes wm-fade-in {
   from {

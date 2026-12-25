@@ -231,7 +231,7 @@ export function ChatGptConnection({
     connectMut.isPending || disconnectMut.isPending || testMut.isPending
 
   return (
-    <div className="flex flex-col gap-3 rounded-sm border border-line bg-surface-2 p-3">
+    <div className="flex flex-col gap-3 rounded-sm border border-line-soft bg-well p-3">
       <div>
         <p className="m-0 text-wm-sm font-medium normal-case tracking-normal text-fg">
           {t('ai.chatgpt.title')}

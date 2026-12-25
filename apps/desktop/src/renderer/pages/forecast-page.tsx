@@ -78,17 +78,18 @@ export function ForecastPage(): JSX.Element {
       ) : null}
       <div
         className={cn(
-          'mt-7 grid border-t border-line',
+          'mt-3.5 grid items-start gap-3.5',
           bill && 'lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]',
         )}
       >
-        <section className={cn('flex min-w-0 flex-col gap-4 py-6', bill && 'lg:pr-8')}>
+        <section data-glass className="flex min-w-0 flex-col gap-4 p-[18px]">
           <Ahead forecast={forecast} selected={bill ? billKey(bill) : null} onSelect={setPicked} />
         </section>
         {bill ? (
           <section
             aria-label={t('forecast.billsAria')}
-            className="flex min-w-0 flex-col gap-5 border-t border-line py-6 lg:border-l lg:border-t-0 lg:pl-8"
+            data-glass
+            className="flex min-w-0 flex-col gap-4 p-[18px]"
           >
             <BillDetail bills={bills} bill={bill} onSelect={setPicked} />
           </section>
@@ -118,7 +119,7 @@ function Hero({
   const [unit, setUnit] = useState<number | null>(null)
   const onUnit = useCallback((u: number) => setUnit(u), [])
   const free = forecast.free === null ? null : Number(forecast.free)
-  const shown = useTweenedNumber(free === null ? null : Math.abs(free))
+  const shown = useTweenedNumber(free === null ? null : Math.abs(free), 'forecast:free')
   const short = free !== null && free < 0
   const until = formatLongDay(forecast.until, locale)
   const missing = forecast.accounts.filter((a) => a.balance === null)
@@ -188,7 +189,10 @@ function Hero({
       }
 
   return (
-    <header className="grid items-start gap-x-12 gap-y-6 lg:grid-cols-[minmax(300px,390px)_minmax(0,1fr)]">
+    <header
+      data-glass
+      className="grid items-start gap-x-8 gap-y-6 p-[18px] min-[1240px]:grid-cols-[minmax(250px,300px)_minmax(0,1fr)]"
+    >
       {free === null ? (
         <div>
           <h1 className="m-0 text-wm-2xl font-semibold tracking-tight">{t('forecast.askTitle')}</h1>

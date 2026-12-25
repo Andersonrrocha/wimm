@@ -49,7 +49,7 @@ function LocalBackendErrorScreen({ detail }: { detail: string }): JSX.Element {
 
   return (
     <div style={styles.errorScreen}>
-      <div style={styles.errorCard}>
+      <div data-glass style={styles.errorCard}>
         <h1 style={styles.errorTitle}>{t("localBackendError.title")}</h1>
         <p style={styles.errorBody}>{t("localBackendError.body")}</p>
         <p style={styles.errorDetail}>
@@ -73,13 +73,12 @@ const styles = {
     alignItems: "center",
     justifyContent: "center",
     height: "100vh",
-    background: "#0f0f0f",
   },
   dot: {
     width: 10,
     height: 10,
     borderRadius: "50%",
-    background: "#6366f1",
+    background: "var(--wm-accent)",
     opacity: 0.8,
   },
   errorScreen: {
@@ -87,31 +86,31 @@ const styles = {
     alignItems: "center",
     justifyContent: "center",
     height: "100vh",
-    background: "#0f0f0f",
     padding: "2rem",
   },
   errorCard: {
     maxWidth: "32rem",
+    padding: "2rem",
     display: "flex",
     flexDirection: "column" as const,
     gap: "0.75rem",
-    color: "#f4f4f5",
+    color: "var(--wm-text)",
   },
   errorTitle: {
     margin: 0,
     fontSize: "1.25rem",
     fontWeight: 600,
-    color: "#f87171",
+    color: "var(--wm-negative)",
   },
   errorBody: {
     margin: 0,
-    color: "#d4d4d8",
+    color: "var(--wm-text)",
   },
   errorDetail: {
     margin: 0,
     fontFamily: "monospace",
     fontSize: "0.85rem",
-    color: "#a1a1aa",
+    color: "var(--wm-text-muted)",
     wordBreak: "break-word" as const,
   },
   reloadButton: {
@@ -119,9 +118,9 @@ const styles = {
     marginTop: "0.5rem",
     padding: "0.5rem 1rem",
     borderRadius: "0.375rem",
-    border: "1px solid #3f3f46",
-    background: "#18181b",
-    color: "#f4f4f5",
+    border: "1px solid var(--wm-border)",
+    background: "var(--wm-surface-1)",
+    color: "var(--wm-text)",
     cursor: "pointer",
   },
 } as const;

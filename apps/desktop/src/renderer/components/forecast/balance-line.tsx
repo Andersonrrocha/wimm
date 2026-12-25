@@ -1,5 +1,5 @@
 import { format } from 'date-fns'
-import { useEffect, useId, useMemo, useRef } from 'react'
+import { useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   ComposedChart,
@@ -14,6 +14,7 @@ import {
 import type { ForecastEvent, ForecastResponse } from '@wimm/shared'
 import { dateFnsLocaleForLang } from '../../lib/date-fns-locale'
 import { fromIsoDate } from '../../lib/dates'
+import { useChartMotion } from '../../lib/use-chart-motion'
 import { formatCurrency, formatDay, formatWhole } from './format'
 
 interface Point {
@@ -24,6 +25,9 @@ interface Point {
   ahead: number | null
   events: ForecastEvent[]
 }
+
+const PAST_MS = 450
+const AHEAD_MS = 650
 
 const label = { fill: 'var(--wm-text-muted)', fontSize: 12 }
 
@@ -37,15 +41,8 @@ export function BalanceLine({
   const locale = useMemo(() => dateFnsLocaleForLang(i18n.language), [i18n.language])
   const gradientId = useId()
   const { today, lowest } = forecast
-  // Recharts' own "auto" loses the dashes when motion is reduced.
-  const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
   // Drawn once from left to right; after that the line only follows the numbers.
-  const drawn = useRef(false)
-  useEffect(() => {
-    const timer = setTimeout(() => (drawn.current = true), 1100)
-    return () => clearTimeout(timer)
-  }, [])
+  const { drawn, motion } = useChartMotion(PAST_MS + AHEAD_MS)
 
   const points: Point[] = useMemo(
     () => [
@@ -79,7 +76,7 @@ export function BalanceLine({
   const lowestIsLate = lowest !== null && lowest.date.slice(0, 7) > today.slice(0, 7)
 
   return (
-    <div role="img" aria-label={t('forecast.lineAria')} className="h-[190px] w-full">
+    <div role="img" aria-label={t('forecast.lineAria')} className="h-[210px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={points} margin={{ top: 20, right: 0, left: 0, bottom: 0 }}>
           <defs>
@@ -126,7 +123,7 @@ export function BalanceLine({
               const day = point && fromIsoDate(point.date)
               if (!active || !point || !day) return null
               return (
-                <div className="rounded-sm border border-line-strong bg-surface-2 px-3 py-2 text-wm-sm shadow-wm-raised">
+                <div className="wm-glass-float rounded-md px-3 py-2 text-wm-sm">
                   <div className="text-fg-muted">
                     {format(day, 'EEEE', { locale })}, {formatDay(point.date, locale)}
                   </div>
@@ -159,9 +156,8 @@ export function BalanceLine({
             strokeWidth={1.75}
             dot={false}
             activeDot={false}
-            isAnimationActive={animate}
-            animationDuration={drawn.current ? 300 : 450}
-            animationEasing="ease-out"
+            {...motion}
+            animationDuration={drawn ? 300 : PAST_MS}
           />
           <Line
             type="stepAfter"
@@ -178,10 +174,9 @@ export function BalanceLine({
               stroke: 'var(--wm-bg)',
               strokeWidth: 2,
             }}
-            isAnimationActive={animate}
-            animationBegin={drawn.current ? 0 : 450}
-            animationDuration={drawn.current ? 300 : 650}
-            animationEasing="ease-out"
+            {...motion}
+            animationBegin={drawn ? 0 : motion.animationBegin + PAST_MS}
+            animationDuration={drawn ? 300 : AHEAD_MS}
           />
           {lowest ? (
             <ReferenceDot

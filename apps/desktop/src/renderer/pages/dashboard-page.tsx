@@ -3,21 +3,6 @@ import { format } from "date-fns";
 import { useCallback, useMemo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { useOutletContext } from "react-router-dom";
-import {
-  Area,
-  AreaChart,
-  Bar,
-  CartesianGrid,
-  Cell,
-  ComposedChart,
-  Line,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import type {
   CategoryReportRow,
   PaginatedResponse,
@@ -28,6 +13,17 @@ import type {
   Transaction,
 } from "@wimm/shared";
 import { Plus } from "lucide-react";
+import {
+  CATEGORY_COLORS,
+  CategoryRing,
+  CumulativeChart,
+  EXPENSE_COLOR,
+  formatMoney,
+  INCOME_COLOR,
+  MonthlyChart,
+  type MonthPoint,
+  NET_COLOR,
+} from "../components/dashboard-charts";
 import { ForecastLine } from "../components/forecast/forecast-line";
 import { OpenCardBillsPanel } from "../components/open-card-bills-panel";
 import { useAuth } from "../context/auth-context";
@@ -38,6 +34,9 @@ import { DateRangePicker } from "../components/ui/date-range-picker";
 import { Select } from "../components/ui/select";
 import { Button } from "../components/ui/button";
 import { Chip } from "../components/ui/chip";
+import { KpiCard } from "../components/ui/kpi-card";
+import { WhenSeen } from "../components/ui/when-seen";
+import { useEntranceDelay } from "../glass/motion";
 import { dateFnsLocaleForLang } from "../lib/date-fns-locale";
 import { formatTransactionDescriptionForDisplay } from "../lib/format-transaction-description";
 import { computeRange, formatShortDate, type RangePreset } from "../lib/dates";
@@ -59,31 +58,6 @@ function computePreset(preset: RangePreset): Range {
   const r = computeRange(preset);
   return { ...r, preset };
 }
-
-function formatMoney(amount: string | number): string {
-  const n = typeof amount === "string" ? Number.parseFloat(amount) : amount;
-  if (Number.isNaN(n)) return String(amount);
-  return n.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
-
-function formatCompact(n: number): string {
-  if (Math.abs(n) >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (Math.abs(n) >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
-  return Math.round(n).toString();
-}
-
-const DONUT_COLORS = [
-  "var(--wm-chart-1)",
-  "var(--wm-chart-2)",
-  "var(--wm-chart-4)",
-  "var(--wm-chart-6)",
-  "var(--wm-chart-5)",
-  "var(--wm-chart-3)",
-  "var(--wm-chart-other)",
-];
 
 export function DashboardPage(): JSX.Element {
   const { t, i18n } = useTranslation();
@@ -216,6 +190,8 @@ export function DashboardPage(): JSX.Element {
     ];
   }, [expensesInRange, t]);
 
+  const donutTotal = donutData.reduce((sum, d) => sum + d.value, 0);
+
   const topCategories = useMemo(() => {
     return [...expensesInRange]
       .sort((a, b) => Number.parseFloat(b.total) - Number.parseFloat(a.total))
@@ -246,6 +222,18 @@ export function DashboardPage(): JSX.Element {
     });
   }, [monthlyData]);
 
+  // Only this year has a "so far"; the months ahead are still zero.
+  const monthsSoFar =
+    trendYear === YEAR_NOW ? monthlyData.slice(0, new Date().getMonth() + 1) : [];
+  const trendOf = (
+    pick: (m: MonthPoint) => number,
+    color: string,
+  ): { values: number[]; label: string; color: string } => ({
+    values: monthsSoFar.map(pick),
+    label: t("dashboard.kpi.trend", { year: trendYear }),
+    color,
+  });
+
   const summaryIncome = Number.parseFloat(summary?.income ?? "0");
   const summaryExpense = Number.parseFloat(summary?.expense ?? "0");
   const summaryNet = Number.parseFloat(summary?.net ?? "0");
@@ -275,7 +263,7 @@ export function DashboardPage(): JSX.Element {
   return (
     <div style={styles.wrap}>
       <header style={styles.pageHeader}>
-        <div>
+        <div className="wm-on-scene">
           <div style={styles.pageEyebrow}>
             {user
               ? t("dashboard.welcomeWithName", { name: user.username })
@@ -318,41 +306,42 @@ export function DashboardPage(): JSX.Element {
 
       <section style={styles.kpiGrid}>
         <KpiCard
+          id="income"
           label={t("dashboard.kpi.income")}
-          value={formatMoney(summaryIncome)}
+          value={loadingSummary ? null : summaryIncome}
+          format={formatMoney}
           tone="positive"
-          loading={loadingSummary}
           hint={t("dashboard.kpi.incomeHint")}
+          trend={trendOf((m) => m.income, "var(--wm-positive)")}
         />
         <KpiCard
+          id="expense"
           label={t("dashboard.kpi.expense")}
-          value={formatMoney(summaryExpense)}
+          value={loadingSummary ? null : summaryExpense}
+          format={formatMoney}
           tone="negative"
-          loading={loadingSummary}
           hint={t("dashboard.kpi.expenseHint")}
+          trend={trendOf((m) => m.expense, "var(--wm-negative)")}
         />
         <KpiCard
+          id="net"
           label={t("dashboard.kpi.net")}
-          value={formatMoney(summaryNet)}
+          value={loadingSummary ? null : summaryNet}
+          format={formatMoney}
           tone={summaryNet >= 0 ? "positive" : "negative"}
-          loading={loadingSummary}
           hint={
             summaryNet >= 0
               ? t("dashboard.kpi.netHintPositive")
               : t("dashboard.kpi.netHintNegative")
           }
+          trend={trendOf((m) => m.net, "var(--wm-text)")}
         />
         <KpiCard
+          id="savings"
           label={t("dashboard.kpi.savingsRate")}
-          value={savingsRate == null ? "—" : `${savingsRate.toFixed(1)}%`}
-          tone={
-            savingsRate == null
-              ? "default"
-              : savingsRate >= 0
-                ? "accent"
-                : "negative"
-          }
-          loading={loadingSummary}
+          value={loadingSummary ? null : savingsRate}
+          format={(v) => `${v.toFixed(1)}%`}
+          tone={savingsRate !== null && savingsRate < 0 ? "negative" : "accent"}
           hint={
             savingsRate == null
               ? t("dashboard.kpi.savingsNoIncome")
@@ -363,7 +352,7 @@ export function DashboardPage(): JSX.Element {
 
       <ForecastLine />
 
-      <section style={styles.commitmentsSection}>
+      <section>
         <Panel
           title={t("dashboard.commitments.title")}
           subtitle={t("dashboard.commitments.subtitle")}
@@ -461,8 +450,6 @@ export function DashboardPage(): JSX.Element {
                     style={{
                       ...styles.commitmentStatLabel,
                       marginBottom: 8,
-                      textTransform: "uppercase",
-                      letterSpacing: "0.04em",
                     }}
                   >
                     {t("dashboard.commitments.byCard")}
@@ -519,71 +506,21 @@ export function DashboardPage(): JSX.Element {
           {loadingMonthly ? (
             <Empty label={t("common.loading")} />
           ) : (
-            <div style={{ width: "100%", height: 280 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart
-                  data={monthlyData}
-                  margin={{ top: 12, right: 16, left: 0, bottom: 8 }}
-                  barGap={2}
-                  barCategoryGap={18}
-                >
-                  <CartesianGrid
-                    strokeDasharray="2 4"
-                    stroke="var(--wm-border-soft)"
-                    vertical={false}
-                  />
-                  <XAxis
-                    dataKey="label"
-                    tick={axisTick}
-                    axisLine={{ stroke: "var(--wm-border)" }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    tick={axisTick}
-                    tickFormatter={formatCompact}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip
-                    content={<ChartTooltip />}
-                    cursor={{ fill: "rgba(255, 255, 255, 0.03)" }}
-                  />
-                  <Bar
-                    dataKey="income"
-                    name={t("dashboard.chart.income")}
-                    fill="var(--wm-positive)"
-                    radius={[3, 3, 0, 0]}
-                  />
-                  <Bar
-                    dataKey="expense"
-                    name={t("dashboard.chart.expense")}
-                    fill="var(--wm-negative)"
-                    radius={[3, 3, 0, 0]}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="net"
-                    name={t("dashboard.chart.net")}
-                    stroke="var(--wm-accent)"
-                    strokeWidth={2}
-                    dot={{ r: 2, fill: "var(--wm-accent)" }}
-                    activeDot={{ r: 4 }}
-                  />
-                </ComposedChart>
-              </ResponsiveContainer>
-            </div>
+            <WhenSeen height={280} grow>
+              <MonthlyChart data={monthlyData} />
+            </WhenSeen>
           )}
           <LegendRow>
             <LegendSwatch
-              color="var(--wm-positive)"
+              color={INCOME_COLOR}
               label={t("dashboard.chart.income")}
             />
             <LegendSwatch
-              color="var(--wm-negative)"
+              color={EXPENSE_COLOR}
               label={t("dashboard.chart.expense")}
             />
             <LegendSwatch
-              color="var(--wm-accent)"
+              color={NET_COLOR}
               label={t("dashboard.chart.net")}
               shape="line"
             />
@@ -602,39 +539,29 @@ export function DashboardPage(): JSX.Element {
             <Empty label={t("dashboard.noExpenseData")} />
           ) : (
             <div style={styles.donutLayout}>
-              <div style={{ flex: "1 1 220px", minHeight: 240 }}>
-                <ResponsiveContainer width="100%" height={240}>
-                  <PieChart>
-                    <Pie
-                      data={donutData}
-                      dataKey="value"
-                      innerRadius={56}
-                      outerRadius={90}
-                      paddingAngle={2}
-                      stroke="var(--wm-bg)"
-                      strokeWidth={2}
-                    >
-                      {donutData.map((_, idx) => (
-                        <Cell
-                          key={idx}
-                          fill={DONUT_COLORS[idx % DONUT_COLORS.length]}
-                        />
-                      ))}
-                    </Pie>
-                    <Tooltip content={<ChartTooltip />} />
-                  </PieChart>
-                </ResponsiveContainer>
+              <div style={styles.donutRing}>
+                <WhenSeen height={184}>
+                  <CategoryRing data={donutData} />
+                </WhenSeen>
+                <div style={styles.donutTotal}>
+                  <span className="wm-num" style={styles.donutTotalValue}>
+                    {formatMoney(donutTotal)}
+                  </span>
+                  <span className="text-wm-xs text-fg-muted">
+                    {t("dashboard.kpi.expense")}
+                  </span>
+                </div>
               </div>
               <ul style={styles.donutLegend}>
                 {donutData.map((d, idx) => {
-                  const total = donutData.reduce((s, x) => s + x.value, 0);
-                  const pct = total > 0 ? (d.value / total) * 100 : 0;
+                  const pct =
+                    donutTotal > 0 ? (d.value / donutTotal) * 100 : 0;
                   return (
                     <li key={d.name} style={styles.donutLegendItem}>
                       <span
                         style={{
                           ...styles.donutDot,
-                          background: DONUT_COLORS[idx % DONUT_COLORS.length],
+                          background: CATEGORY_COLORS[idx % CATEGORY_COLORS.length],
                         }}
                       />
                       <span style={styles.donutLegendName} title={d.name}>
@@ -709,8 +636,9 @@ export function DashboardPage(): JSX.Element {
               {topCategories.map((cat, idx) => (
                 <TopCategoryRow
                   key={`${cat.categoryId ?? "none"}-${idx}`}
+                  index={idx}
                   row={cat}
-                  color={DONUT_COLORS[idx % DONUT_COLORS.length]}
+                  color={CATEGORY_COLORS[idx % CATEGORY_COLORS.length]}
                   max={topCategoriesMax}
                   label={reportCategoryDisplayName(cat, t)}
                 />
@@ -730,61 +658,9 @@ export function DashboardPage(): JSX.Element {
           {loadingMonthly ? (
             <Empty label={t("common.loading")} />
           ) : (
-            <div style={{ width: "100%", height: 200 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={cumulativeYear}
-                  margin={{ top: 10, right: 16, left: 0, bottom: 0 }}
-                >
-                  <defs>
-                    <linearGradient
-                      id="cumGradient"
-                      x1="0"
-                      y1="0"
-                      x2="0"
-                      y2="1"
-                    >
-                      <stop
-                        offset="0%"
-                        stopColor="var(--wm-accent)"
-                        stopOpacity={0.35}
-                      />
-                      <stop
-                        offset="100%"
-                        stopColor="var(--wm-accent)"
-                        stopOpacity={0}
-                      />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid
-                    strokeDasharray="2 4"
-                    stroke="var(--wm-border-soft)"
-                    vertical={false}
-                  />
-                  <XAxis
-                    dataKey="label"
-                    tick={axisTick}
-                    axisLine={{ stroke: "var(--wm-border)" }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    tick={axisTick}
-                    tickFormatter={formatCompact}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip content={<ChartTooltip />} />
-                  <Area
-                    type="monotone"
-                    dataKey="cumulative"
-                    name={t("dashboard.chart.cumulative")}
-                    stroke="var(--wm-accent)"
-                    strokeWidth={2}
-                    fill="url(#cumGradient)"
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
+            <WhenSeen height={200}>
+              <CumulativeChart data={cumulativeYear} />
+            </WhenSeen>
           )}
         </Panel>
       </section>
@@ -804,18 +680,15 @@ function Panel({
   children: React.ReactNode;
 }): JSX.Element {
   return (
-    <section
-      className="rounded-md border border-line-soft bg-surface-1"
-      style={styles.panel}
-    >
+    <section data-glass style={styles.panel}>
       <header style={styles.panelHeader}>
         <div style={{ minWidth: 0 }}>
           <h2 style={styles.panelTitle}>{title}</h2>
           {subtitle ? <p style={styles.panelSubtitle}>{subtitle}</p> : null}
         </div>
-        {action}
+        {action ? <div style={{ flexShrink: 0 }}>{action}</div> : null}
       </header>
-      <div>{children}</div>
+      <div style={styles.panelBody}>{children}</div>
     </section>
   );
 }
@@ -831,44 +704,6 @@ function Empty({
     <div style={styles.empty}>
       <span style={{ color: "var(--wm-text-muted)" }}>{label}</span>
       {action}
-    </div>
-  );
-}
-
-type ChartTooltipProps = {
-  active?: boolean;
-  payload?: Array<{
-    name?: string;
-    value?: number;
-    color?: string;
-    fill?: string;
-  }>;
-  label?: string | number;
-};
-
-function ChartTooltip({
-  active,
-  payload,
-  label,
-}: ChartTooltipProps): JSX.Element | null {
-  if (!active || !payload || payload.length === 0) return null;
-  return (
-    <div style={styles.tooltip}>
-      {label != null && <div style={styles.tooltipLabel}>{label}</div>}
-      {payload.map((p, idx) => (
-        <div key={idx} style={styles.tooltipRow}>
-          <span
-            style={{
-              ...styles.tooltipDot,
-              background: p.color ?? p.fill ?? "var(--wm-accent)",
-            }}
-          />
-          <span style={styles.tooltipName}>{p.name}</span>
-          <span className="wm-num" style={styles.tooltipValue}>
-            {typeof p.value === "number" ? formatMoney(p.value) : p.value}
-          </span>
-        </div>
-      ))}
     </div>
   );
 }
@@ -963,12 +798,15 @@ function TopCategoryRow({
   max,
   color,
   label,
+  index,
 }: {
   row: CategoryReportRow;
   max: number;
   color: string;
   label: string;
+  index: number;
 }): JSX.Element {
+  const delay = useEntranceDelay() + 120 + index * 45;
   const value = Number.parseFloat(row.total);
   const pct = max > 0 ? (value / max) * 100 : 0;
   return (
@@ -984,8 +822,10 @@ function TopCategoryRow({
       </div>
       <div style={styles.topRowBar} aria-hidden>
         <span
+          className="wm-meter"
           style={{
             ...styles.topRowBarFill,
+            animationDelay: `${delay}ms`,
             width: `${pct}%`,
             background: color,
           }}
@@ -995,48 +835,11 @@ function TopCategoryRow({
   );
 }
 
-function KpiCard({
-  label,
-  value,
-  tone = "default",
-  hint,
-  loading,
-}: {
-  label: string;
-  value: string;
-  tone?: "default" | "positive" | "negative" | "accent";
-  hint?: string;
-  loading?: boolean;
-}): JSX.Element {
-  const color =
-    tone === "positive"
-      ? "var(--wm-positive)"
-      : tone === "negative"
-        ? "var(--wm-negative)"
-        : tone === "accent"
-          ? "var(--wm-accent)"
-          : "var(--wm-text)";
-  return (
-    <div
-      className="rounded-md border border-line-soft bg-surface-1"
-      style={styles.kpi}
-    >
-      <span className="wm-label">{label}</span>
-      <span className="wm-num" style={{ ...styles.kpiValue, color }}>
-        {loading ? "—" : value}
-      </span>
-      {hint ? <span style={styles.kpiHint}>{hint}</span> : null}
-    </div>
-  );
-}
-
-const axisTick = { fill: "var(--wm-text-muted)", fontSize: 11 };
-
 const styles: Record<string, CSSProperties> = {
   wrap: {
     display: "flex",
     flexDirection: "column",
-    gap: 24,
+    gap: 14,
     maxWidth: 1400,
     margin: "0 auto",
   },
@@ -1048,20 +851,18 @@ const styles: Record<string, CSSProperties> = {
     flexWrap: "wrap",
   },
   pageEyebrow: {
-    fontSize: "var(--wm-fs-xs)",
-    letterSpacing: "0.08em",
-    textTransform: "uppercase",
-    color: "var(--wm-text-muted)",
-    marginBottom: 6,
+    fontSize: "var(--wm-fs-sm)",
+    color: "var(--wm-text)",
+    marginBottom: 2,
   },
   h1: {
-    fontSize: "var(--wm-fs-2xl)",
+    fontSize: "var(--wm-fs-3xl)",
     letterSpacing: "-0.02em",
     margin: 0,
     fontWeight: 600,
   },
   sub: {
-    color: "var(--wm-text-muted)",
+    color: "var(--wm-text)",
     fontSize: "var(--wm-fs-sm)",
     marginTop: 4,
   },
@@ -1073,8 +874,12 @@ const styles: Record<string, CSSProperties> = {
   },
   chipsRow: {
     display: "flex",
-    gap: 6,
-    flexWrap: "wrap",
+    gap: 2,
+    padding: 3,
+    borderRadius: "var(--wm-radius-pill)",
+    background: "var(--wm-glass)",
+    boxShadow: "var(--wm-glass-rim)",
+    backdropFilter: "var(--wm-glass-blur)",
   },
   rangeInputs: {
     display: "flex",
@@ -1087,11 +892,8 @@ const styles: Record<string, CSSProperties> = {
   },
   kpiGrid: {
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+    gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
     gap: 14,
-  },
-  commitmentsSection: {
-    marginBottom: 4,
   },
   commitmentsStats: {
     display: "grid",
@@ -1101,8 +903,7 @@ const styles: Record<string, CSSProperties> = {
   commitmentStat: {
     padding: "12px 14px",
     borderRadius: "var(--wm-radius-md)",
-    background: "var(--wm-surface-2)",
-    border: "1px solid var(--wm-border-soft)",
+    background: "var(--wm-well)",
   },
   commitmentStatLabel: {
     fontSize: "var(--wm-fs-xs)",
@@ -1144,25 +945,9 @@ const styles: Record<string, CSSProperties> = {
     fontSize: "var(--wm-fs-sm)",
     color: "var(--wm-text-muted)",
   },
-  kpi: {
-    padding: "16px 18px 14px",
-    display: "flex",
-    flexDirection: "column",
-    gap: 8,
-  },
-  kpiValue: {
-    fontSize: "1.6rem",
-    fontWeight: 600,
-    letterSpacing: "-0.02em",
-    lineHeight: 1.1,
-  },
-  kpiHint: {
-    color: "var(--wm-text-muted)",
-    fontSize: "var(--wm-fs-xs)",
-  },
   gridTwoThirds: {
     display: "grid",
-    gridTemplateColumns: "minmax(0, 2fr) minmax(0, 1fr)",
+    gridTemplateColumns: "minmax(0, 1.55fr) minmax(0, 1fr)",
     gap: 14,
   },
   gridHalves: {
@@ -1176,6 +961,12 @@ const styles: Record<string, CSSProperties> = {
     flexDirection: "column",
     gap: 14,
     minHeight: 0,
+  },
+  panelBody: {
+    display: "flex",
+    flexDirection: "column",
+    flex: 1,
+    minWidth: 0,
   },
   panelHeader: {
     display: "flex",
@@ -1220,51 +1011,29 @@ const styles: Record<string, CSSProperties> = {
     gap: 8,
     fontSize: "var(--wm-fs-xs)",
     color: "var(--wm-text-muted)",
-    textTransform: "uppercase",
-    letterSpacing: "0.05em",
-  },
-  tooltip: {
-    background: "var(--wm-surface-2)",
-    border: "1px solid var(--wm-border)",
-    borderRadius: "var(--wm-radius-md)",
-    padding: "10px 12px",
-    boxShadow: "var(--wm-shadow-soft)",
-    minWidth: 160,
-    color: "var(--wm-text)",
-  },
-  tooltipLabel: {
-    fontSize: "var(--wm-fs-xs)",
-    color: "var(--wm-text-muted)",
-    textTransform: "uppercase",
-    letterSpacing: "0.05em",
-    marginBottom: 6,
-  },
-  tooltipRow: {
-    display: "flex",
-    alignItems: "center",
-    gap: 8,
-    fontSize: "var(--wm-fs-sm)",
-    padding: "2px 0",
-  },
-  tooltipDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 2,
-    display: "inline-block",
-  },
-  tooltipName: {
-    color: "var(--wm-text-muted)",
-    flex: 1,
-  },
-  tooltipValue: {
-    color: "var(--wm-text)",
-    fontWeight: 600,
   },
   donutLayout: {
     display: "flex",
     gap: 16,
     flexWrap: "wrap",
     alignItems: "center",
+  },
+  donutRing: {
+    position: "relative",
+    flex: "1 1 184px",
+  },
+  donutTotal: {
+    position: "absolute",
+    inset: 0,
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+    pointerEvents: "none",
+  },
+  donutTotalValue: {
+    fontSize: "var(--wm-fs-lg)",
+    fontWeight: 600,
   },
   donutLegend: {
     flex: "1 1 200px",
@@ -1281,7 +1050,6 @@ const styles: Record<string, CSSProperties> = {
     gap: 10,
     padding: "4px 0",
     fontSize: "var(--wm-fs-sm)",
-    borderBottom: "1px dashed var(--wm-border-soft)",
   },
   donutDot: {
     width: 10,
@@ -1387,7 +1155,7 @@ const styles: Record<string, CSSProperties> = {
     position: "relative",
     height: 5,
     width: "100%",
-    background: "var(--wm-surface-3)",
+    background: "var(--wm-well)",
     borderRadius: 999,
     overflow: "hidden",
   },
@@ -1397,6 +1165,5 @@ const styles: Record<string, CSSProperties> = {
     left: 0,
     bottom: 0,
     borderRadius: 999,
-    transition: "width 240ms ease",
   },
 };

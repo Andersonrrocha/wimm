@@ -9,7 +9,7 @@ interface FieldProps extends LabelHTMLAttributes<HTMLLabelElement> {
 }
 
 /**
- * Form field: small uppercase label stacked above its control.
+ * Form field: small label stacked above its control.
  *
  * Pairs with `<Input>` / native `<input>` / `<select>`. Use `hint` for
  * subtle helper text and `error` for validation messages (replaces any
@@ -26,7 +26,7 @@ export function Field({
   return (
     <label
       className={cn(
-        'flex flex-col gap-1.5 text-wm-xs uppercase tracking-label text-fg-muted',
+        'flex flex-col gap-1.5 text-wm-sm text-fg-muted',
         className,
       )}
       {...rest}

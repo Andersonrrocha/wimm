@@ -84,7 +84,8 @@ export function PurchaseSimulator({
   return (
     <section
       aria-label={t('forecast.sim.title')}
-      className="mt-6 flex flex-wrap items-start gap-x-6 gap-y-3 rounded-md border border-line bg-surface-1 py-3 pl-4 pr-3"
+      data-glass
+      className="mt-3.5 flex flex-wrap items-start gap-x-6 gap-y-3 py-3.5 pl-[18px] pr-3"
       onKeyDown={(e) => {
         if (e.key === 'Escape' && !e.defaultPrevented) setText('')
       }}

@@ -168,7 +168,7 @@ export function PreferencesTab(): JSX.Element {
           >
             <div className="flex flex-col gap-2">
               {hasAiKey ? (
-                <div className="flex items-center justify-between rounded-sm border border-line bg-surface-2 px-3 py-2 text-wm-sm">
+                <div className="flex items-center justify-between rounded-sm border border-line-soft bg-well px-3 py-2 text-wm-sm">
                   <span className="text-fg">{t('settings.aiKeyConfigured')}</span>
                   <Button
                     variant="subtle"
@@ -188,7 +188,7 @@ export function PreferencesTab(): JSX.Element {
                     placeholder="sk-ant-..."
                     autoComplete="off"
                     spellCheck={false}
-                    className="flex-1 rounded-sm border border-line bg-surface-2 px-3 py-2 text-wm-sm font-mono text-fg focus:border-accent focus:outline-none"
+                    className="flex-1 rounded-sm border border-line-soft bg-well px-3 py-2 text-wm-sm font-mono text-fg focus:border-accent focus:outline-none"
                   />
                   <Button
                     variant="primary"

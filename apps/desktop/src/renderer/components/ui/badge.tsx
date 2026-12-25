@@ -16,7 +16,7 @@ interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 
 const base =
   'inline-flex items-center gap-1 rounded-pill border px-2 py-0.5 ' +
-  'text-wm-xs font-medium uppercase tracking-[0.04em] whitespace-nowrap'
+  'text-wm-xs font-medium whitespace-nowrap'
 
 const variants: Record<BadgeVariant, string> = {
   neutral: 'border-line-soft bg-surface-2 text-fg-muted',

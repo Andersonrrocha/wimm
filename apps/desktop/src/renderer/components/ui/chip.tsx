@@ -24,8 +24,8 @@ export function Chip({
         'inline-flex items-center gap-1.5 rounded-pill border px-2.5 py-1 text-wm-xs',
         'transition duration-wm-fast ease-wm',
         active
-          ? 'border-accent bg-accent-soft text-fg'
-          : 'border-line-soft bg-surface-1 text-fg-muted hover:border-line hover:text-fg',
+          ? 'border-transparent bg-surface-3 font-semibold text-fg'
+          : 'border-transparent bg-surface-1 text-fg-muted hover:bg-surface-2 hover:text-fg',
         className,
       )}
       {...rest}

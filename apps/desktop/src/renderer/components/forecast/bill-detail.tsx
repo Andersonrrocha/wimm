@@ -31,7 +31,7 @@ export function BillDetail({
         <div
           role="group"
           aria-label={t('forecast.billsAria')}
-          className="flex max-w-full gap-0.5 self-start overflow-x-auto rounded-md bg-surface-1 p-[3px]"
+          className="flex max-w-full gap-0.5 self-start overflow-x-auto rounded-md bg-well p-[3px]"
         >
           {bills.map((b) => {
             const key = billKey(b)

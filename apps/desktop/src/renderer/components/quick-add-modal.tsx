@@ -550,7 +550,7 @@ function KindToggle({
     <div
       role="group"
       aria-label={t('quickAdd.transactionKindAria')}
-      className="inline-flex self-start rounded-md border border-line-soft bg-surface-2 p-1"
+      className="inline-flex self-start rounded-md border border-line-soft bg-well p-1"
     >
       <KindOption
         label={t('quickAdd.expense')}

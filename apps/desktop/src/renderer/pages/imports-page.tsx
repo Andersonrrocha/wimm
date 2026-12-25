@@ -388,7 +388,7 @@ export function ImportsPage(): JSX.Element {
                     setCategoryByFingerprint({})
                     setFile(e.target.files?.[0] ?? null)
                   }}
-                  className="w-full cursor-pointer rounded-sm border border-dashed border-line bg-surface-2 px-2.5 py-2 text-wm-sm normal-case tracking-normal text-fg transition duration-wm-fast ease-wm hover:border-accent hover:bg-accent-soft"
+                  className="w-full cursor-pointer rounded-sm border border-dashed border-line bg-well px-2.5 py-2 text-wm-sm normal-case tracking-normal text-fg transition duration-wm-fast ease-wm hover:border-accent hover:bg-accent-soft"
                 />
               </Field>
             </div>

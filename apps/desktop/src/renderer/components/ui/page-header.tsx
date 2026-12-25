@@ -21,17 +21,17 @@ export function PageHeader({
 }: PageHeaderProps): JSX.Element {
   return (
     <header className="flex flex-wrap items-start justify-between gap-4">
-      <div className="min-w-0">
+      <div className="wm-on-scene min-w-0">
         {eyebrow ? (
-          <div className="mb-1.5 text-wm-xs uppercase tracking-label text-fg-muted">
+          <div className="mb-0.5 text-wm-sm text-fg">
             {eyebrow}
           </div>
         ) : null}
-        <h1 className="text-wm-2xl font-semibold leading-tight tracking-tight">
+        <h1 className="m-0 text-wm-3xl font-semibold leading-tight tracking-tight">
           {title}
         </h1>
         {subtitle ? (
-          <p className="mt-1 max-w-[62ch] text-wm-sm text-fg-muted">{subtitle}</p>
+          <p className="mt-1 max-w-[62ch] text-wm-sm text-fg">{subtitle}</p>
         ) : null}
       </div>
       {actions ? (

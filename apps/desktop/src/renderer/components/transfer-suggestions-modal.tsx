@@ -185,7 +185,7 @@ function SuggestionCard({
     : ''
 
   return (
-    <li className="rounded-md border border-line-soft bg-surface-2 p-4">
+    <li className="rounded-md border border-line-soft bg-well p-4">
       <div className="mb-3 flex items-center gap-2">
         <Badge variant={s.reason === 'MATCHING_LEGS' ? 'info' : 'accent'}>
           {t(`transfers.reason.${s.reason}`)}

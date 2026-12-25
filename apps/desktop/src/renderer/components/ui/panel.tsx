@@ -8,7 +8,7 @@ interface PanelProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 /**
- * Section card used across pages. Composes with `Panel.Header`,
+ * Section card used across pages: a plate of glass. Composes with `Panel.Header`,
  * `Panel.Title`, `Panel.Subtitle`.
  */
 export function Panel({
@@ -19,8 +19,9 @@ export function Panel({
 }: PanelProps): JSX.Element {
   return (
     <div
+      data-glass
       className={cn(
-        'flex flex-col gap-3.5 rounded-md border border-line-soft bg-surface-1',
+        'flex flex-col gap-3.5',
         flush ? 'p-0' : 'p-[18px]',
         className,
       )}

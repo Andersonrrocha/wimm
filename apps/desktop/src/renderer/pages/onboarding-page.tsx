@@ -54,7 +54,7 @@ export function OnboardingPage(): JSX.Element {
 
   return (
     <div className={authScreenClassName}>
-      <div className={`${authCardClassName} max-w-[440px] gap-5`}>
+      <div data-glass className={`${authCardClassName} max-w-[440px] gap-5`}>
         <div className="flex items-center justify-center gap-1.5">
           {Array.from({ length: STEPS }).map((_, i) => (
             <span
@@ -137,7 +137,7 @@ function BillingCycleStep({
       </p>
       {/* Reacts to the toggle below: the row for the chosen mode is the one
           lit, and the closing line names the month the charts will use. */}
-      <div className="flex flex-col gap-2 rounded-sm border border-line bg-surface-2 p-3 text-wm-xs text-fg-muted">
+      <div className="flex flex-col gap-2 rounded-sm border border-line-soft bg-well p-3 text-wm-xs text-fg-muted">
         <div className="flex items-center justify-between">
           <span>{t('onboarding.billingExampleSpentLabel')}</span>
           <span className="text-fg">{t('onboarding.billingExampleSpentValue')}</span>

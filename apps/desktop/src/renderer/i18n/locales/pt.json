@@ -484,6 +484,7 @@
       "net": "Líquido",
       "netHintPositive": "Saldo positivo",
       "netHintNegative": "Saldo negativo",
+      "trend": "Mês a mês em {{year}}",
       "savingsRate": "Taxa de economia",
       "savingsNoIncome": "Sem receitas no período",
       "savingsHint": "Líquido ÷ Receitas"
