@@ -70,6 +70,9 @@ export function Modal({
   )
 
   const onDialogKey = (e: KeyboardEvent<HTMLDivElement>): void => {
+    // Stopped here, the key never reaches the window listener above. A list or
+    // calendar open inside the dialog takes the first Escape for itself.
+    if (e.key === 'Escape' && !e.defaultPrevented) onClose()
     e.stopPropagation()
   }
 
