@@ -54,6 +54,7 @@ export class TransactionsService {
       where.categoryId = query.categoryId
     }
     if (query.sourceId) where.sourceId = query.sourceId
+    if (query.kind) where.kind = query.kind
 
     const occurredAt: Prisma.DateTimeFilter = {}
     if (query.from) occurredAt.gte = new Date(query.from)

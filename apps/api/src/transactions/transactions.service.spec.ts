@@ -194,6 +194,17 @@ describe('TransactionsService', () => {
       expect(call?.where).not.toHaveProperty('isProjected')
     })
 
+    it('filters by kind in the query, so the total and the pages match the filter', async () => {
+      prismaMock.transaction.findMany.mockResolvedValue([])
+      prismaMock.transaction.count.mockResolvedValue(0)
+
+      await service.listForUser('user-1', { kind: TransactionKind.INCOME, page: 1, pageSize: 20 })
+
+      const where = expect.objectContaining({ userId: 'user-1', kind: TransactionKind.INCOME })
+      expect(prismaMock.transaction.findMany).toHaveBeenCalledWith(expect.objectContaining({ where }))
+      expect(prismaMock.transaction.count).toHaveBeenCalledWith({ where })
+    })
+
     it('filters uncategorized when uncategorizedOnly is true', async () => {
       prismaMock.transaction.findMany.mockResolvedValue([])
       prismaMock.transaction.count.mockResolvedValue(0)

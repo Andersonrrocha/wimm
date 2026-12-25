@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer'
 import {
   IsDateString,
+  IsEnum,
   IsIn,
   IsInt,
   IsOptional,
@@ -8,6 +9,7 @@ import {
   Max,
   Min,
 } from 'class-validator'
+import { TransactionKind } from '@wimm/shared'
 
 export class ListTransactionsQueryDto {
   @IsOptional()
@@ -25,6 +27,10 @@ export class ListTransactionsQueryDto {
   @IsOptional()
   @IsUUID()
   sourceId?: string
+
+  @IsOptional()
+  @IsEnum(TransactionKind)
+  kind?: TransactionKind
 
   @IsOptional()
   @Type(() => Number)
