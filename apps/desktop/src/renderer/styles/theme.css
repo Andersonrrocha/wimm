@@ -46,8 +46,8 @@
     inset 0 12px 20px -16px rgba(255, 243, 234, 0.22);
 
   --wm-scene-edge: linear-gradient(
-    #13101b, #1b1420 10vh, #362230 30vh, #442a37 40vh, #432a37 45vh, #34232f 50vh, #291d29 60vh,
-    #1c151f 70vh, #0e0d15 98vh
+    #341d2c, #462734 10vh, #4e2b36 20vh, #3e2732 30vh, #2e202c 40vh, #261c28 50vh, #1d1620 60vh,
+    #17131d 80vh, #0d0d15 95vh
   );
 
   --wm-border: rgba(255, 255, 255, 0.14);
@@ -63,6 +63,8 @@
 
   --wm-accent: #ff6a3d;
   --wm-accent-hover: #ff7d55;
+  /* As small text over the brightest part of the landscape. */
+  --wm-accent-text: #ff9672;
   --wm-accent-soft: rgba(255, 106, 61, 0.14);
   /* Under white text, where the accent itself is too light to read on. */
   --wm-accent-fill: #cf4516;
@@ -268,12 +270,12 @@
 }
 
 @utility wm-link {
-  color: var(--wm-accent);
+  color: var(--wm-accent-text);
   text-decoration: none;
   font-weight: 500;
   transition: color var(--wm-motion-fast);
   &:hover {
-    color: var(--wm-accent-hover);
+    color: var(--wm-text);
     text-decoration: underline;
     text-underline-offset: 3px;
   }
@@ -420,8 +422,8 @@
   }
   :root[data-glass-mode="css"] .wm-stage {
     background:
-      radial-gradient(46vw 34vh at 70% 43vh, rgba(196, 112, 68, 0.42), transparent 72%),
-      linear-gradient(#0c0e18, #211c2c 46vh, #0f0f17 96vh);
+      radial-gradient(52vw 40vh at 71% 20vh, rgba(196, 104, 72, 0.4), transparent 74%),
+      linear-gradient(#12101c, #241c2c 40vh, #0f0f17 92vh);
   }
   :root[data-glass-mode="css"] [data-glass] {
     background: var(--wm-glass);

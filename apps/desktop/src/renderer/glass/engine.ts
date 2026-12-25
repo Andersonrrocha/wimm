@@ -28,7 +28,8 @@ const HEAD = `#version 300 es
 precision highp float;out vec4 o;uniform vec2 R;`
 
 // The last light behind three quiet ridges. One glow and a few long edges: enough
-// for the glass to bend, never enough to compete with what is written on it.
+// for the glass to bend, never enough to compete with what is written on it. It
+// sits high, so the page header, which has no plate, gets some of its color.
 const SCENE = `${HEAD}uniform float VH,Y;
 float h1(float n){return fract(sin(n*127.1)*43758.5453);}
 float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -36,11 +37,11 @@ float ns(float x){float i=floor(x),f=fract(x);f=f*f*f*(f*(f*6.-15.)+10.);return 
 float ridge(float x,float s){return ns(x+s)*.8+ns(x*2.1+s*1.7)*.2;}
 void main(){
   vec2 px=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y+Y),p=px/VH;float asp=R.x/VH;
-  vec2 sun=vec2(asp*.70,.43),e=(p-sun)*vec2(.60,1.35);float ds=length(e);
-  vec3 c=mix(vec3(.042,.050,.088),vec3(.118,.100,.158),smoothstep(-.05,.48,p.y));
-  c+=vec3(.66,.320,.180)*exp(-ds*ds*21.)*.50+vec3(.22,.088,.110)*exp(-ds*ds*3.6)*.55;
+  vec2 sun=vec2(asp*.71,.22),e=(p-sun)*vec2(.60,1.35);float ds=length(e);
+  vec3 c=mix(vec3(.054,.054,.098),vec3(.118,.100,.158),smoothstep(-.08,.42,p.y));
+  c+=vec3(.66,.320,.180)*exp(-ds*ds*21.)*.50+vec3(.24,.092,.124)*exp(-ds*ds*2.2)*.72;
   for(int i=0;i<3;i++){float f=float(i),t=f*.5;
-    float x=p.x*(1.05-.18*f),s=f*7.3+3.,r=.50+f*.17-(.15-.02*f)*ridge(x,s)+.03*f;
+    float x=p.x*(1.05-.18*f),s=f*7.3+3.,r=.36+f*.21-(.15-.02*f)*ridge(x,s)+.03*f;
     float dx=p.x-sun.x,lit=exp(-dx*dx*(2.2+f))*exp(-max(p.y-r,0.)*(9.+4.*f));
     vec3 l=mix(vec3(.128,.098,.146),vec3(.050,.050,.078),t)+vec3(.185,.095,.092)*lit*(1.-t*.7);
     float w=.009-.0065*t;c=mix(c,l,smoothstep(-w,w,p.y-r));}
