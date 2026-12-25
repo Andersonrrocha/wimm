@@ -45,26 +45,36 @@ export interface PlacedDot extends DotSpot {
   moved: boolean
 }
 
-/** Smallest 1/2/5 x 10^n (from 10 up) that keeps `total` within `MAX_DOTS`. */
-export function dotUnit(total: number): number {
+/** Smallest 1/2/5 x 10^n (from 10 up) that keeps `total` within `maxDots`. */
+export function dotUnit(total: number, maxDots = MAX_DOTS): number {
   for (let magnitude = 10; ; magnitude *= 10) {
     for (const step of STEPS) {
-      if (total <= step * magnitude * MAX_DOTS) return step * magnitude
+      if (total <= step * magnitude * maxDots) return step * magnitude
     }
   }
 }
 
 /** `missing` is how much of what is owed the balance does not reach. */
 export function layoutDots(groups: DotGroupInput[], width: number, missing = 0): DotLayout {
-  const unit = dotUnit(groups.reduce((sum, g) => sum + g.value, 0))
-  const counted = groups.map((g) => ({
-    key: g.key,
-    count: g.value > 0 ? Math.max(1, Math.round(g.value / unit)) : 0,
-  }))
-  const widthOf = (count: number, pitch: number): number =>
-    Math.max(Math.ceil(count / ROWS) * pitch, MIN_GROUP_WIDTH)
+  const value = groups.reduce((sum, g) => sum + g.value, 0)
+  const count = (unit: number): { key: string; count: number }[] =>
+    groups.map((g) => ({
+      key: g.key,
+      count: g.value > 0 ? Math.max(1, Math.round(g.value / unit)) : 0,
+    }))
+  const widthOf = (dots: number, pitch: number): number =>
+    Math.max(Math.ceil(dots / ROWS) * pitch, MIN_GROUP_WIDTH)
   const totalWidth = (pitch: number, gap: number): number =>
     counted.reduce((sum, g) => sum + widthOf(g.count, pitch) + gap, -gap)
+
+  let unit = dotUnit(value)
+  let counted = count(unit)
+  // One huge group would push the others to a second line: worth more per dot, then.
+  const names = groups.length * (MIN_GROUP_WIDTH + MIN_GAP) - MIN_GAP
+  for (let dots = MAX_DOTS / 2; names <= width && totalWidth(MIN_PITCH, MIN_GAP) > width; dots /= 2) {
+    unit = dotUnit(value, dots)
+    counted = count(unit)
+  }
 
   // Tighter before taller: a new row would push the page under the user's hands.
   let pitch = MAX_PITCH

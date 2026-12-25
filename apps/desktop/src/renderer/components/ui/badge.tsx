@@ -19,11 +19,11 @@ const base =
   'text-wm-xs font-medium whitespace-nowrap'
 
 const variants: Record<BadgeVariant, string> = {
-  neutral: 'border-line-soft bg-surface-2 text-fg-muted',
+  neutral: 'border-line bg-well text-fg-muted',
   positive: 'border-transparent bg-positive-soft text-positive',
   negative: 'border-transparent bg-negative-soft text-negative',
-  accent: 'border-transparent bg-accent-soft text-accent',
-  warning: 'border-transparent bg-[rgba(255,198,109,0.12)] text-warning',
+  accent: 'border-line bg-well text-accent-hover',
+  warning: 'border-transparent bg-warning-soft text-warning',
   info: 'border-transparent bg-info-soft text-info',
 }
 

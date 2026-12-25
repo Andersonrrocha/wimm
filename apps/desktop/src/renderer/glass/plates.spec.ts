@@ -52,7 +52,7 @@ describe('gooAt', () => {
   it('is zero at rest and high in the middle', () => {
     expect(gooAt(0)).toBe(0)
     expect(gooAt(MORPH_MS)).toBe(0)
-    expect(gooAt(MORPH_MS * 0.4)).toBeGreaterThan(40)
+    expect(gooAt(MORPH_MS * 0.4)).toBeGreaterThan(18)
   })
 })
 

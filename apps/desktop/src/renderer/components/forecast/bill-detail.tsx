@@ -44,11 +44,14 @@ export function BillDetail({
                 className={cn(
                   'h-9 whitespace-nowrap rounded-sm border-0 px-3 text-wm-sm transition-colors duration-wm-fast',
                   key === selected
-                    ? 'bg-surface-3 font-medium text-fg'
+                    ? 'bg-surface-3 font-semibold text-fg'
                     : 'bg-transparent text-fg-muted hover:text-fg',
                 )}
               >
-                {b.sourceName} <span className="text-fg-muted">{day(b.dueDate)}</span>
+                {b.sourceName}{' '}
+                <span className={cn(key === selected ? 'text-fg' : 'text-fg-muted')}>
+                  {day(b.dueDate)}
+                </span>
               </button>
             )
           })}

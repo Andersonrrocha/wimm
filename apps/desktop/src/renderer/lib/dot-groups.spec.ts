@@ -11,7 +11,13 @@ describe('layoutDots', () => {
   })
 
   it('gives each group its share, five to a column', () => {
-    const { unit, spots } = layoutDots([{ key: 'free', value: 4_000 }, { key: 'bill', value: 1_500 }], 900)
+    const { unit, spots } = layoutDots(
+      [
+        { key: 'free', value: 4_000 },
+        { key: 'bill', value: 1_500 },
+      ],
+      900,
+    )
     expect(unit).toBe(50)
     expect(inGroup(spots, 'free')).toHaveLength(80)
     expect(inGroup(spots, 'bill')).toHaveLength(30)
@@ -26,9 +32,20 @@ describe('layoutDots', () => {
     expect(new Set(groups.map((g) => g.y))).toEqual(new Set([0]))
   })
 
+  it('makes each dot worth more when one huge group would push the others down', () => {
+    const others = ['b', 'c', 'd', 'e'].map((key) => ({ key, value: 1_000 }))
+    const { groups, unit } = layoutDots([{ key: 'trial', value: 990_000 }, ...others], 660)
+    expect(new Set(groups.map((g) => g.y))).toEqual(new Set([0]))
+    expect(unit).toBeGreaterThan(dotUnit(994_000))
+  })
+
   it('shows a tiny bill as one dot and an empty group as none', () => {
     const { spots, groups } = layoutDots(
-      [{ key: 'free', value: 0 }, { key: 'bill', value: 3 }, { key: 'other', value: 9_000 }],
+      [
+        { key: 'free', value: 0 },
+        { key: 'bill', value: 3 },
+        { key: 'other', value: 9_000 },
+      ],
       900,
     )
     expect(inGroup(spots, 'free')).toHaveLength(0)
@@ -37,7 +54,14 @@ describe('layoutDots', () => {
   })
 
   it('marks the end of what is owed when the money does not reach it', () => {
-    const { spots } = layoutDots([{ key: 'a', value: 500 }, { key: 'b', value: 500 }], 900, 200)
+    const { spots } = layoutDots(
+      [
+        { key: 'a', value: 500 },
+        { key: 'b', value: 500 },
+      ],
+      900,
+      200,
+    )
     expect(spots.filter((s) => s.uncovered)).toHaveLength(20)
     expect(spots.filter((s) => s.uncovered).every((s) => s.group === 'b')).toBe(true)
   })
@@ -53,7 +77,13 @@ describe('layoutDots', () => {
 
 describe('assignDots', () => {
   const place = (free: number, bill: number) =>
-    layoutDots([{ key: 'free', value: free }, { key: 'bill', value: bill }], 900).spots
+    layoutDots(
+      [
+        { key: 'free', value: free },
+        { key: 'bill', value: bill },
+      ],
+      900,
+    ).spots
 
   it('moves only the dots that change owner', () => {
     const before = assignDots([], place(1_000, 400))

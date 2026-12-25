@@ -1,11 +1,10 @@
 import * as Popover from '@radix-ui/react-popover'
-import { format } from 'date-fns'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DayPicker } from 'react-day-picker'
 import 'react-day-picker/style.css'
 import { dateFnsLocaleForLang } from '../../lib/date-fns-locale'
-import { fromIsoDate, toIsoDate } from '../../lib/dates'
+import { formatMediumDate, fromIsoDate, toIsoDate } from '../../lib/dates'
 
 interface DatePickerProps {
   /** ISO date (YYYY-MM-DD) */
@@ -39,7 +38,7 @@ export function DatePicker({
     [i18n.language],
   )
 
-  const label = parsed ? format(parsed, 'MMM d, yyyy', { locale }) : ''
+  const label = parsed ? formatMediumDate(parsed, locale) : ''
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
@@ -69,6 +68,7 @@ export function DatePicker({
           className="wm-popover"
           align="start"
           sideOffset={6}
+          collisionPadding={12}
         >
           <DayPicker
             mode="single"
@@ -81,6 +81,10 @@ export function DatePicker({
               }
             }}
             showOutsideDays
+            labels={{
+              labelPrevious: () => t('datePicker.previousMonth'),
+              labelNext: () => t('datePicker.nextMonth'),
+            }}
             weekStartsOn={0}
             className="wm-daypicker"
           />

@@ -19,6 +19,7 @@ import {
   CumulativeChart,
   EXPENSE_COLOR,
   formatMoney,
+  formatPercent,
   INCOME_COLOR,
   MonthlyChart,
   type MonthPoint,
@@ -340,8 +341,8 @@ export function DashboardPage(): JSX.Element {
           id="savings"
           label={t("dashboard.kpi.savingsRate")}
           value={loadingSummary ? null : savingsRate}
-          format={(v) => `${v.toFixed(1)}%`}
-          tone={savingsRate !== null && savingsRate < 0 ? "negative" : "accent"}
+          format={formatPercent}
+          tone={savingsRate !== null && savingsRate < 0 ? "negative" : "default"}
           hint={
             savingsRate == null
               ? t("dashboard.kpi.savingsNoIncome")
@@ -386,7 +387,7 @@ export function DashboardPage(): JSX.Element {
                     className="wm-num"
                     style={{
                       ...styles.commitmentStatValue,
-                      color: "var(--wm-negative)",
+                      color: amountColor(futureCommitments?.recurringExpenseTotal, "negative"),
                     }}
                   >
                     {formatMoney(
@@ -402,7 +403,7 @@ export function DashboardPage(): JSX.Element {
                     className="wm-num"
                     style={{
                       ...styles.commitmentStatValue,
-                      color: "var(--wm-negative)",
+                      color: amountColor(futureCommitments?.cardInstallmentsTotal, "negative"),
                     }}
                   >
                     {formatMoney(
@@ -434,7 +435,7 @@ export function DashboardPage(): JSX.Element {
                     className="wm-num"
                     style={{
                       ...styles.commitmentStatValue,
-                      color: "var(--wm-positive)",
+                      color: amountColor(futureCommitments?.recurringIncomeTotal, "positive"),
                     }}
                   >
                     {formatMoney(
@@ -570,7 +571,7 @@ export function DashboardPage(): JSX.Element {
                       <span className="wm-num" style={styles.donutLegendValue}>
                         {formatMoney(d.value)}{" "}
                         <span style={styles.donutLegendPct}>
-                          {pct.toFixed(1)}%
+                          {formatPercent(pct)}
                         </span>
                       </span>
                     </li>
@@ -833,6 +834,11 @@ function TopCategoryRow({
       </div>
     </li>
   );
+}
+
+/** Zero is neither good nor bad news. */
+function amountColor(amount: string | undefined, tone: "positive" | "negative"): string {
+  return Number(amount ?? 0) === 0 ? "var(--wm-text)" : `var(--wm-${tone})`;
 }
 
 const styles: Record<string, CSSProperties> = {

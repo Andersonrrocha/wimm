@@ -54,14 +54,26 @@ export function formatMoney(amount: string | number): string {
   return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
-function formatCompact(n: number): string {
-  if (Math.abs(n) >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
-  if (Math.abs(n) >= 1_000) return `${(n / 1_000).toFixed(1)}k`
-  return Math.round(n).toString()
+const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 })
+const percent = new Intl.NumberFormat(undefined, {
+  style: 'percent',
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+})
+
+/** From 0 to 100. */
+export function formatPercent(value: number): string {
+  return percent.format(value / 100)
 }
 
 const yAxis = (
-  <YAxis tick={tick} tickFormatter={formatCompact} axisLine={false} tickLine={false} width={48} />
+  <YAxis
+    tick={tick}
+    tickFormatter={(n: number) => compact.format(n)}
+    axisLine={false}
+    tickLine={false}
+    width={48}
+  />
 )
 
 export interface MonthPoint {
@@ -90,6 +102,7 @@ export function MonthlyChart({ data }: { data: MonthPoint[] }): JSX.Element {
   return (
     <ResponsiveContainer width="100%" height="100%">
       <ComposedChart
+        accessibilityLayer={false}
         data={data}
         margin={{ top: 12, right: 8, left: 0, bottom: 4 }}
         barGap={2}
@@ -140,7 +153,7 @@ export function CategoryRing({ data }: { data: { name: string; value: number }[]
   const { motion } = useChartMotion(650)
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <PieChart>
+      <PieChart accessibilityLayer={false}>
         <Pie
           {...motion}
           data={data}
@@ -152,6 +165,7 @@ export function CategoryRing({ data }: { data: { name: string; value: number }[]
           paddingAngle={data.length > 1 ? 2 : 0}
           cornerRadius={3}
           stroke="none"
+          rootTabIndex={-1}
         >
           {data.map((_, i) => (
             <Cell key={i} fill={CATEGORY_COLORS[i % CATEGORY_COLORS.length]} />
@@ -172,7 +186,11 @@ export function CumulativeChart({
   const { motion } = useChartMotion(800)
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <AreaChart data={data} margin={{ top: 10, right: 8, left: 0, bottom: 4 }}>
+      <AreaChart
+        accessibilityLayer={false}
+        data={data}
+        margin={{ top: 10, right: 8, left: 0, bottom: 4 }}
+      >
         <defs>
           <linearGradient id="cumGradient" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="var(--wm-accent)" stopOpacity={0.36} />

@@ -7,11 +7,10 @@ import type {
 import { cn } from '../../lib/cn'
 
 const base =
-  'wm-text-field w-full rounded-sm border border-line bg-well px-2.5 py-2 text-wm-md text-fg ' +
+  'wm-text-field w-full rounded-sm border border-line-field bg-well px-2.5 py-2 text-wm-md text-fg ' +
   'normal-case tracking-normal transition duration-wm-fast ease-wm ' +
   'placeholder:text-fg-muted ' +
-  'hover:border-line-strong ' +
-  'focus:border-accent focus:outline-none ' +
+  'hover:border-line-field-hover ' +
   'disabled:opacity-60 disabled:cursor-not-allowed'
 
 type InputProps = InputHTMLAttributes<HTMLInputElement>

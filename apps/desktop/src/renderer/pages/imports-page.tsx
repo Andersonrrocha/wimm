@@ -19,6 +19,8 @@ import { TRANSFER_SUGGESTIONS_QUERY_KEY } from '../components/transfer-suggestio
 import { buildCategoryOptionGroups } from '../lib/category-label'
 import { PageHeader } from '../components/ui/page-header'
 import { Select } from '../components/ui/select'
+import { FileUp } from 'lucide-react'
+import { cn } from '../lib/cn'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Field } from '../components/ui/field'
@@ -336,7 +338,7 @@ export function ImportsPage(): JSX.Element {
   }
 
   return (
-    <div className="mx-auto flex max-w-container flex-col gap-6">
+    <div className="mx-auto flex max-w-container flex-col gap-3.5">
       <PageHeader
         eyebrow={t('imports.eyebrow')}
         title={t('imports.statementTitle')}
@@ -380,16 +382,23 @@ export function ImportsPage(): JSX.Element {
             </div>
             <div className="min-w-0 flex-1">
               <Field label={t('imports.fileLabel')}>
-                <input
-                  type="file"
-                  accept=".csv,.ofx,.qfx,.pdf,application/pdf,text/csv,application/x-ofx,application/ofx"
-                  onChange={(e) => {
-                    setPreview(null)
-                    setCategoryByFingerprint({})
-                    setFile(e.target.files?.[0] ?? null)
-                  }}
-                  className="w-full cursor-pointer rounded-sm border border-dashed border-line bg-well px-2.5 py-2 text-wm-sm normal-case tracking-normal text-fg transition duration-wm-fast ease-wm hover:border-accent hover:bg-accent-soft"
-                />
+                <span className="group relative flex min-h-10 items-center gap-2.5 rounded-sm border border-dashed border-line-strong bg-well px-2.5 text-wm-md transition duration-wm-fast ease-wm focus-within:border-accent hover:border-accent">
+                  <FileUp className="size-4 shrink-0 text-fg-muted" aria-hidden />
+                  <span className={cn('min-w-0 truncate', file ? 'text-fg' : 'text-fg-muted')}>
+                    {file ? file.name : t('imports.pickFile')}
+                  </span>
+                  {/* On top and invisible, so a click, a drop and the keyboard all still work. */}
+                  <input
+                    type="file"
+                    accept=".csv,.ofx,.qfx,.pdf,application/pdf,text/csv,application/x-ofx,application/ofx"
+                    onChange={(e) => {
+                      setPreview(null)
+                      setCategoryByFingerprint({})
+                      setFile(e.target.files?.[0] ?? null)
+                    }}
+                    className="absolute inset-0 cursor-pointer opacity-0"
+                  />
+                </span>
               </Field>
             </div>
             <div className="flex shrink-0 sm:pb-px">
@@ -591,7 +600,7 @@ export function ImportsPage(): JSX.Element {
                         {formatMediumDate(row.occurredAt, dfLocale)}
                       </td>
                       <td>
-                        <Badge variant={isIncome ? 'positive' : 'negative'}>
+                        <Badge variant={isIncome ? 'positive' : 'neutral'}>
                           {isIncome
                             ? t('transactions.kindIncome')
                             : t('transactions.kindExpense')}

@@ -1,11 +1,10 @@
 import * as Popover from '@radix-ui/react-popover'
-import { format } from 'date-fns'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DayPicker, type DateRange } from 'react-day-picker'
 import 'react-day-picker/style.css'
 import { dateFnsLocaleForLang } from '../../lib/date-fns-locale'
-import { fromIsoDate, toIsoDate } from '../../lib/dates'
+import { formatMediumDate, formatShortDate, fromIsoDate, toIsoDate } from '../../lib/dates'
 
 interface DateRangePickerProps {
   /** ISO `YYYY-MM-DD` for the start of the range. */
@@ -67,7 +66,7 @@ export function DateRangePicker({
 
   const triggerLabel =
     parsedFrom && parsedTo
-      ? `${format(parsedFrom, 'MMM d', { locale })} → ${format(parsedTo, 'MMM d, yyyy', { locale })}`
+      ? `${formatShortDate(parsedFrom, locale)} → ${formatMediumDate(parsedTo, locale)}`
       : ''
 
   const handleSelect = (next: DateRange | undefined): void => {
@@ -105,14 +104,17 @@ export function DateRangePicker({
         </button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content className="wm-popover" align="start" sideOffset={6}>
+        <Popover.Content className="wm-popover" align="start" sideOffset={6} collisionPadding={12}>
           <DayPicker
             mode="range"
             locale={locale}
             selected={draft}
             onSelect={handleSelect}
             numberOfMonths={2}
-            showOutsideDays
+            labels={{
+              labelPrevious: () => t('datePicker.previousMonth'),
+              labelNext: () => t('datePicker.nextMonth'),
+            }}
             weekStartsOn={0}
             className="wm-daypicker"
           />

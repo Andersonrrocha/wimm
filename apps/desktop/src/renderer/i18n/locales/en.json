@@ -10,7 +10,7 @@
   "layout": {
     "add": "Add",
     "signOut": "Sign out",
-    "quickAddTitle": "Quick add (⌘/Ctrl + K)",
+    "quickAddTitle": "Quick add ({{shortcut}})",
     "logoHome": "Wimm — home",
     "logoAlt": "Wimm",
     "primaryNavAria": "Primary"
@@ -25,7 +25,9 @@
     "to": "To",
     "pleaseWait": "Please wait…",
     "dateRange": "Date range",
-    "pickRange": "Pick a date range"
+    "pickRange": "Pick a date range",
+    "close": "Close",
+    "cancel": "Cancel"
   },
   "auth": {
     "noAccountForEmail": "There is no account for this email.",
@@ -56,12 +58,14 @@
     "inviteCode": "Invite code",
     "inviteCodeHint": "This server is invite-only. Ask whoever runs it for a code.",
     "inviteInvalid": "Invalid, expired or already used invite code.",
-    "registrationClosed": "This server is not accepting new accounts."
+    "registrationClosed": "This server is not accepting new accounts.",
+    "emailPlaceholder": "you@example.com",
+    "usernamePlaceholder": "Your name"
   },
   "settings": {
     "eyebrow": "Bookkeeping",
     "title": "Settings",
-    "subtitle": "Manage categories, sources and categorization rules. Use Add in the header or ⌘K anywhere to create new entries quickly.",
+    "subtitle": "Categories, sources and categorization rules. To create something from any screen, use Add in the menu or {{shortcut}}.",
     "tabsAria": "Settings sections",
     "tabCategories": "Categories",
     "tabSources": "Sources",
@@ -195,7 +199,7 @@
     "saveSource": "Save source",
     "saving": "Saving…",
     "couldNotSave": "Could not save.",
-    "hintSaveShortcut": "Press ⌘/Ctrl + Enter to save.",
+    "hintSaveShortcut": "{{shortcut}} also saves.",
     "hintCategories": "Categories classify both income and expense.",
     "hintSources": "Sources are where transactions come from.",
     "expense": "Expense",
@@ -230,7 +234,9 @@
   },
   "datePicker": {
     "pickDate": "Pick a date",
-    "selectDate": "Select date"
+    "selectDate": "Select date",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month"
   },
   "transactions": {
     "eyebrow": "Register",
@@ -260,7 +266,7 @@
     "sourceCol": "Source",
     "amount": "Amount",
     "delete": "Delete",
-    "deleteConfirm": "Delete this transaction?",
+    "deleteConfirm": "It leaves the ledger and the reports. This cannot be undone.",
     "pagePrev": "Previous",
     "pageNext": "Next",
     "pageOf": "Page {{page}} of {{totalPages}} · {{total}} total",
@@ -272,7 +278,8 @@
     "noSource": "No source",
     "projectedParens": "projected",
     "showProjectedInstallments": "Show projected installments",
-    "showProjectedInstallmentsHint": "Credit card import: future installment legs marked as projected. Recurrence-generated transactions are always shown."
+    "showProjectedInstallmentsHint": "Credit card import: future installment legs marked as projected. Recurrence-generated transactions are always shown.",
+    "clearFilters": "Clear filters"
   },
   "transfers": {
     "bannerTitle": "Possible transfers between your accounts: {{count}}",
@@ -304,7 +311,7 @@
     "subtitle": "Preview CSV, OFX, or Banrisul/Cresol PDF, then commit into your register.",
     "eyebrow": "Batch",
     "statementTitle": "Import statement",
-    "statementSubtitle": "Upload CSV, OFX/QFX, or a text-selectable PDF (Banrisul card or Cresol account statement). Rows are normalized, categorization rules are applied, and duplicates are excluded by default.",
+    "statementSubtitle": "Pick the account and the file from your bank. You review everything before saving, and what was already imported is left out.",
     "uploadTitle": "Upload file",
     "needSource": "Need a new source?",
     "createOne": "Create one",
@@ -314,7 +321,7 @@
     "sourceGroupOther": "Other sources",
     "creditCardImportDisclaimer": "Purchases are imported using each row's purchase date. This card's billing cycle will determine how they affect your budget and cash flow. Installments may create projected future obligations in a later step.",
     "selectSource": "Select a source",
-    "fileLabel": "File (.csv, .ofx, .qfx, Banrisul/Cresol .pdf)",
+    "fileLabel": "File (CSV, OFX, QFX, or PDF from Banrisul and Cresol)",
     "parserWarningsTitle": "Parser diagnostics",
     "parserSeverity": {
       "info": "info",
@@ -330,7 +337,7 @@
     "selectNew": "Select new",
     "clearAll": "Clear all",
     "colInclude": "Incl.",
-    "colMatch": "Match",
+    "colMatch": "Rule",
     "matchRule": "Rule",
     "matchAi": "AI {{confidence}}%",
     "saveAsRule": "Save as rule",
@@ -410,25 +417,26 @@
       "sync": "Sync from Meu Pluggy",
       "syncing": "Syncing…",
       "syncFailed": "Sync failed."
-    }
+    },
+    "pickFile": "Drop the file here or click to choose"
   },
   "recurrences": {
     "title": "Recurrences",
     "eyebrow": "Automation",
     "pageTitle": "Recurring transactions",
-    "pageSubtitle": "Rules are stored on the server. Generating materializes transactions up to a date; generated rows are never overwritten.",
-    "generateTitle": "Generate transactions",
-    "generateSubtitle": "Create real transactions from active rules up to a given date.",
+    "pageSubtitle": "What repeats every month, week or year. WIMM creates the transactions up to the date you choose and never changes existing ones.",
+    "generateTitle": "Create transactions",
+    "generateSubtitle": "From the active rules, up to the given date.",
     "until": "Until (inclusive)",
     "ruleScope": "Only this rule (optional)",
     "allRules": "All active rules",
     "scopeAria": "Scope",
-    "generating": "Generating…",
-    "generate": "Generate",
+    "generating": "Creating…",
+    "generate": "Create",
     "materializeSuccess": "Created {{count}} transaction(s).",
     "materializeError": "Generation failed.",
     "newRuleTitle": "New rule",
-    "newRuleSubtitle": "Templates that generate recurring transactions on a schedule.",
+    "newRuleSubtitle": "Rent, salary, subscriptions: set it up once.",
     "kind": "Kind",
     "amount": "Amount",
     "description": "Description",
@@ -456,7 +464,7 @@
     "colStart": "Start",
     "colEnds": "Ends",
     "delete": "Delete",
-    "deleteConfirm": "Delete this rule? Generated transactions stay in the register.",
+    "deleteConfirm": "Transactions this rule already created stay in the ledger.",
     "kindExpense": "Expense",
     "kindIncome": "Income",
     "endNever": "Never",
@@ -490,7 +498,7 @@
       "savingsHint": "Net ÷ Income"
     },
     "monthlyPerformance": "Monthly performance",
-    "monthlyPerformanceSub": "Income vs expense, cumulative net line for the year",
+    "monthlyPerformanceSub": "Income, expenses and net for each month",
     "trendYearAria": "Trend year",
     "year": "Year",
     "newShort": "New",
@@ -514,13 +522,13 @@
       "cumulative": "Cumulative"
     },
     "commitments": {
-      "title": "Upcoming commitments (forecast)",
-      "subtitle": "Cash impact by card due dates and active recurrence rules—not purchase dates.",
+      "title": "Future commitments",
+      "subtitle": "Recurring items and card installments, in the month they are due. Single purchases on the open bill are not included.",
       "monthAria": "Forecast month",
       "recurringExpense": "Recurring (expense)",
       "recurringIncome": "Recurring (income)",
       "cardInstallments": "Card installments",
-      "totalExpense": "Total projected outflows",
+      "totalExpense": "Recurring + installments",
       "byCard": "By card",
       "none": "Nothing forecast for this month."
     }
@@ -571,7 +579,7 @@
     "createFirst": "Create your first",
     "name": "Name",
     "type": "Type",
-    "deleteConfirm": "Delete \"{{name}}\"?"
+    "deleteConfirm": "Its transactions become uncategorized, and rules that use this category are deleted. This cannot be undone."
   },
   "sourcesTab": {
     "title": "Sources",
@@ -582,7 +590,7 @@
     "createFirst": "Create your first",
     "name": "Name",
     "type": "Type",
-    "deleteConfirm": "Delete \"{{name}}\"?",
+    "deleteConfirm": "Its transactions stay in the ledger without a source. This cannot be undone.",
     "billingCycleCol": "Cycle",
     "billingCycleValue": "Close {{closing}} · Due {{due}}",
     "billingCycleIncomplete": "Set closing and due days"
@@ -613,7 +621,7 @@
     "colMatch": "Match",
     "colPattern": "Pattern",
     "colCategory": "Category",
-    "deleteConfirm": "Delete this rule?"
+    "deleteConfirm": "Future imports stop using this rule."
   },
   "guest": {
     "language": "Language"

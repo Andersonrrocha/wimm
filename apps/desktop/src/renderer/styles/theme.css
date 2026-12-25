@@ -32,19 +32,30 @@
   --wm-surface-2: rgba(255, 255, 255, 0.12);
   --wm-surface-3: rgba(255, 255, 255, 0.18);
   /* Sunken: fields, tracks, boxes inside a plate. */
-  --wm-well: rgba(0, 0, 0, 0.26);
+  --wm-well: rgba(8, 4, 12, 0.24);
   /* Drawn by CSS: the menu, whatever floats, and every plate without WebGL. */
-  --wm-glass: rgba(26, 21, 28, 0.66);
-  --wm-glass-float: rgba(30, 24, 32, 0.86);
-  --wm-glass-blur: blur(22px) saturate(1.3);
+  --wm-glass: rgba(70, 64, 80, 0.32);
+  --wm-glass-float: rgba(50, 45, 62, 0.58);
+  --wm-glass-blur: blur(18px) saturate(1.5);
+  /* What floats has text behind it: blurred until no letter is left. */
+  --wm-glass-float-blur: blur(30px) saturate(1.6) brightness(0.82);
   --wm-glass-rim:
-    inset 1px 1px 0 rgba(255, 238, 226, 0.26),
-    inset -1px -1px 0 rgba(255, 238, 226, 0.11),
-    inset 0 10px 22px -14px rgba(255, 238, 226, 0.2);
+    inset 0.5px 1px 0 rgba(255, 243, 234, 0.34),
+    inset -0.5px -1px 0 rgba(255, 243, 234, 0.13),
+    inset 0 0 0 0.5px rgba(255, 243, 234, 0.1),
+    inset 0 12px 20px -16px rgba(255, 243, 234, 0.22);
+
+  --wm-scene-edge: linear-gradient(
+    #13101b, #1b1420 10vh, #362230 30vh, #442a37 40vh, #432a37 45vh, #34232f 50vh, #291d29 60vh,
+    #1c151f 70vh, #0e0d15 98vh
+  );
 
   --wm-border: rgba(255, 255, 255, 0.14);
   --wm-border-soft: rgba(255, 255, 255, 0.1);
   --wm-border-strong: rgba(255, 255, 255, 0.28);
+  /* A field has little else to be seen by; plates and dividers stay quiet. */
+  --wm-border-field: rgba(255, 255, 255, 0.3);
+  --wm-border-field-hover: rgba(255, 255, 255, 0.46);
 
   --wm-text: #f6f2f1;
   --wm-text-muted: #cdc5c8;
@@ -60,10 +71,11 @@
   --wm-positive: #6fdca8;
   --wm-positive-soft: rgba(92, 207, 154, 0.14);
   --wm-negative: #ff8f8a;
-  --wm-negative-soft: rgba(255, 118, 118, 0.14);
+  --wm-negative-soft: rgba(88, 20, 30, 0.44);
   --wm-neutral: #8ab4f8;
   --wm-neutral-soft: rgba(138, 180, 248, 0.14);
   --wm-warning: #ffc66d;
+  --wm-warning-soft: rgba(255, 198, 109, 0.12);
 
   /* Chart palette, in the order it is assigned. */
   --wm-chart-1: #e8592f;
@@ -134,6 +146,8 @@
   --color-line: var(--wm-border);
   --color-line-soft: var(--wm-border-soft);
   --color-line-strong: var(--wm-border-strong);
+  --color-line-field: var(--wm-border-field);
+  --color-line-field-hover: var(--wm-border-field-hover);
 
   --color-accent: var(--wm-accent);
   --color-accent-hover: var(--wm-accent-hover);
@@ -148,6 +162,7 @@
   --color-info: var(--wm-neutral);
   --color-info-soft: var(--wm-neutral-soft);
   --color-warning: var(--wm-warning);
+  --color-warning-soft: var(--wm-warning-soft);
 
   --color-chart-1: var(--wm-chart-1);
   --color-chart-2: var(--wm-chart-2);
@@ -223,7 +238,7 @@
 @utility wm-glass-float {
   background: var(--wm-glass-float);
   box-shadow: var(--wm-glass-rim), var(--wm-shadow-raised);
-  backdrop-filter: var(--wm-glass-blur);
+  backdrop-filter: var(--wm-glass-float-blur);
 }
 
 /* Text straight on the landscape. */
@@ -265,10 +280,46 @@
 }
 
 @utility wm-check {
-  accent-color: var(--wm-accent);
-  width: 16px;
-  height: 16px;
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--wm-border-field-hover);
+  border-radius: var(--wm-radius-xs);
+  background: var(--wm-well);
   cursor: pointer;
+  transition:
+    background var(--wm-motion-fast),
+    border-color var(--wm-motion-fast);
+  &:hover {
+    border-color: var(--wm-text-muted);
+  }
+  /* Easier to hit than it looks. */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -7px;
+  }
+  &:checked {
+    border-color: transparent;
+    background: var(--wm-accent-fill);
+  }
+  &:checked::before {
+    content: "";
+    position: absolute;
+    left: 5px;
+    top: 1.5px;
+    width: 5px;
+    height: 9px;
+    border: solid #fff;
+    border-width: 0 2px 2px 0;
+    transform: rotate(42deg);
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -293,12 +344,12 @@
     -moz-osx-font-smoothing: grayscale;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.005em;
-    overflow-x: clip;
+    /* Always there, so its track always carries the landscape on. */
+    overflow: hidden scroll;
   }
 
-  /* What shows in the scrollbar's strip, beside the landscape. */
   html {
-    background: #24141b;
+    background: #1a141f;
     scrollbar-gutter: stable;
   }
 
@@ -314,8 +365,9 @@
   ::-webkit-scrollbar-track {
     background: transparent;
   }
-  html::-webkit-scrollbar-track {
-    background: linear-gradient(#1b1930, #55272f 14vh, #3c1d27 42vh, #17111c);
+  /* The page's own scrollbar takes its style from `body`, never from `html`. */
+  body::-webkit-scrollbar-track {
+    background: var(--wm-scene-edge);
   }
   ::-webkit-scrollbar-thumb {
     background: rgba(255, 255, 255, 0.2) padding-box;
@@ -326,8 +378,14 @@
     background-color: rgba(255, 255, 255, 0.34);
   }
 
+  /* `scrollbar-gutter` already keeps this room: Radix must not add it again. */
+  html body[data-scroll-locked] {
+    margin-right: 0 !important;
+    overflow-y: scroll !important;
+  }
+
   /* Unified focus ring — kept as :where() so specificity stays at zero */
-  :where(input, select, textarea, a):focus-visible {
+  :where(input, select, textarea, a, button, [role="button"], [tabindex="0"]):focus-visible {
     outline: 2px solid var(--wm-accent);
     outline-offset: 2px;
     border-radius: var(--wm-radius-sm);
@@ -362,8 +420,8 @@
   }
   :root[data-glass-mode="css"] .wm-stage {
     background:
-      radial-gradient(60vw 44vh at 58% 6vh, rgba(255, 128, 66, 0.5), transparent 70%),
-      linear-gradient(#141726, #7a3527 13vh, #42202a 34vh, #17111c 90vh);
+      radial-gradient(46vw 34vh at 70% 43vh, rgba(196, 112, 68, 0.42), transparent 72%),
+      linear-gradient(#0c0e18, #211c2c 46vh, #0f0f17 96vh);
   }
   :root[data-glass-mode="css"] [data-glass] {
     background: var(--wm-glass);
@@ -381,6 +439,8 @@
     height: calc(100vh - 2 * var(--wm-gap));
     flex: none;
     padding: 18px 12px 12px;
+    --link-height: 42px;
+    --link-step: calc(var(--link-height) + 2px);
     border-radius: var(--wm-radius-lg);
     overflow-y: auto;
     scrollbar-width: none;
@@ -395,7 +455,7 @@
     display: flex;
     align-items: center;
     gap: 11px;
-    height: 42px;
+    height: var(--link-height);
     padding: 0 12px;
     border-radius: var(--wm-radius-md);
     color: var(--wm-text-muted);
@@ -437,12 +497,20 @@
   }
   @media (max-width: 1119px) {
     .wm-rail {
-      width: 64px;
-      padding-inline: 10px;
+      width: 88px;
+      padding-inline: 7px;
+      --link-height: 54px;
     }
     .wm-rail__link {
+      flex-direction: column;
       justify-content: center;
+      gap: 4px;
       padding: 0;
+    }
+    .wm-rail__name {
+      font-size: 0.69rem;
+      line-height: 1.2;
+      letter-spacing: -0.01em;
     }
     .wm-rail__wide {
       display: none;
@@ -547,6 +615,9 @@
     }
   }
 
+  .wm-text-field {
+    min-height: 40px;
+  }
   /* Matches subtitle / text-fg-muted; class hook beats inherited input color */
   .wm-text-field::placeholder {
     color: var(--wm-text-muted);
@@ -559,9 +630,10 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 0.55rem 0.7rem;
+    min-height: 40px;
+    padding: 0.45rem 0.7rem;
     border-radius: var(--wm-radius-sm);
-    border: 1px solid var(--wm-border);
+    border: 1px solid var(--wm-border-field);
     background: var(--wm-well);
     color: var(--wm-text);
     letter-spacing: normal;
@@ -577,11 +649,9 @@
     text-align: left;
   }
   .wm-select-trigger:hover:not([data-disabled]) {
-    border-color: var(--wm-border-strong);
+    border-color: var(--wm-border-field-hover);
   }
-  .wm-select-trigger[data-state="open"],
-  .wm-select-trigger:focus-visible {
-    outline: none;
+  .wm-select-trigger[data-state="open"] {
     border-color: var(--wm-accent);
   }
   .wm-select-trigger[data-placeholder] {
@@ -614,7 +684,7 @@
     background: var(--wm-glass-float);
     border-radius: var(--wm-radius-md);
     box-shadow: var(--wm-glass-rim), var(--wm-shadow-raised);
-    backdrop-filter: var(--wm-glass-blur);
+    backdrop-filter: var(--wm-glass-float-blur);
     overflow: hidden;
     min-width: var(--radix-select-trigger-width);
     max-height: min(320px, var(--radix-select-content-available-height));
@@ -693,7 +763,7 @@
     background: var(--wm-glass-float);
     border-radius: var(--wm-radius-md);
     box-shadow: var(--wm-glass-rim), var(--wm-shadow-raised);
-    backdrop-filter: var(--wm-glass-blur);
+    backdrop-filter: var(--wm-glass-float-blur);
     padding: 10px;
     z-index: 120;
     animation: wm-rise var(--wm-motion-base);
@@ -717,7 +787,7 @@
     background: var(--wm-glass-float);
     border-radius: var(--wm-radius-lg);
     box-shadow: var(--wm-glass-rim), var(--wm-shadow-raised);
-    backdrop-filter: var(--wm-glass-blur);
+    backdrop-filter: var(--wm-glass-float-blur);
     animation: wm-rise var(--wm-motion-base);
     max-height: 88vh;
     display: flex;
@@ -775,6 +845,13 @@
     backdrop-filter: var(--wm-glass-blur);
   }
 
+  /* Inside a dialog the strip is a well: no plate in a plate. */
+  .wm-modal .wm-tabs {
+    background: var(--wm-well);
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
   .wm-tab {
     padding: 0.45rem 0.85rem;
     font-size: var(--wm-fs-sm);
@@ -796,8 +873,10 @@
   }
 
   /* Table ------------------------------------------------------------ */
+  /* Rows run to the edge of the plate, and their text lines up with its title. */
   .wm-table-wrap {
     overflow: auto;
+    margin-inline: -18px;
   }
 
   .wm-table {
@@ -816,7 +895,8 @@
   }
 
   .wm-table tbody td {
-    padding: 10px 14px;
+    height: 46px;
+    padding: 6px 14px;
     border-bottom: 1px solid var(--wm-border-soft);
     color: var(--wm-text);
     vertical-align: middle;
@@ -831,6 +911,18 @@
   }
   .wm-table tbody tr:hover {
     background: var(--wm-surface-1);
+  }
+
+  /* One picker per row: it reads as text until someone points at it. */
+  .wm-table tbody .wm-select-trigger:not(:hover, :focus-visible, [data-state="open"]) {
+    border-color: transparent;
+    background: transparent;
+  }
+  .wm-table tbody .wm-select-trigger {
+    min-height: 32px;
+    padding-block: 0.25rem;
+    margin-left: -0.7rem;
+    font-size: var(--wm-fs-sm);
   }
 
   .wm-table :is(th, td):first-child {
@@ -922,8 +1014,6 @@
 .wm-daypicker .rdp-weekday {
   font-size: var(--wm-fs-xs);
   color: var(--wm-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   font-weight: 500;
 }
 
@@ -947,7 +1037,7 @@
 
 .wm-daypicker .rdp-selected .rdp-day_button {
   background: var(--wm-accent-fill);
-  color: var(--wm-text);
+  color: #fff;
   font-weight: 600;
 }
 
@@ -957,7 +1047,11 @@
 }
 
 .wm-daypicker .rdp-outside {
-  opacity: 0.35;
+  opacity: 1;
+}
+
+.wm-daypicker .rdp-outside:not(.rdp-selected) .rdp-day_button {
+  color: var(--wm-text-soft);
 }
 
 .wm-daypicker .rdp-disabled {
@@ -967,8 +1061,8 @@
 /* Range mode tweaks ------------------------------------------------ */
 .wm-daypicker .rdp-range_start .rdp-day_button,
 .wm-daypicker .rdp-range_end .rdp-day_button {
-  background-color: var(--wm-accent);
-  color: var(--wm-text);
+  background-color: var(--wm-accent-fill);
+  color: #fff;
   border: none;
 }
 

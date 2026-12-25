@@ -12,11 +12,11 @@ export interface PlatePair {
   to: number
 }
 
-const MOVE_MS = 420
+const MOVE_MS = 340
 const STAGGER_MS = 14
 const STAGGERED = 8
 export const MORPH_MS = MOVE_MS + STAGGER_MS * STAGGERED
-const MAX_GOO = 46
+const MAX_GOO = 22
 
 const overlap = (a: Rect, b: Rect): number =>
   Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) *

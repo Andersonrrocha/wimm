@@ -7,7 +7,7 @@ interface ChipProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 /**
- * Small pill-shaped toggle. Uses `aria-selected` for a11y state.
+ * Small pill-shaped toggle. Uses `aria-pressed` for a11y state.
  */
 export function Chip({
   children,
@@ -19,7 +19,7 @@ export function Chip({
   return (
     <button
       type={type}
-      aria-selected={active || undefined}
+      aria-pressed={active ?? undefined}
       className={cn(
         'inline-flex items-center gap-1.5 rounded-pill border px-2.5 py-1 text-wm-xs',
         'transition duration-wm-fast ease-wm',

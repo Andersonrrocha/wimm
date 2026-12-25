@@ -39,7 +39,7 @@ export function AuthForm({
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="you@example.com"
+          placeholder={t('auth.emailPlaceholder')}
           autoComplete="email"
         />
       </Field>
@@ -50,7 +50,6 @@ export function AuthForm({
           minLength={8}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          placeholder="••••••••"
           autoComplete="current-password"
         />
       </Field>

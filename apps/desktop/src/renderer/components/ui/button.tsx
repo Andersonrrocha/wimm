@@ -2,7 +2,7 @@ import { forwardRef } from "react";
 import type { ButtonHTMLAttributes } from "react";
 import { cn } from "../../lib/cn";
 
-export type ButtonVariant = "primary" | "ghost" | "subtle" | "danger";
+export type ButtonVariant = "primary" | "ghost" | "subtle" | "danger" | "remove";
 export type ButtonSize = "sm" | "md";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -33,8 +33,11 @@ const variants: Record<ButtonVariant, string> = {
     "bg-surface-1 text-fg border-line-soft hover:bg-surface-2 hover:border-line-strong hover:text-white",
   subtle:
     "bg-transparent text-fg-muted hover:bg-surface-2 hover:text-fg",
+  /** Delete on a row: there when wanted, silent in a list of twenty. */
+  remove:
+    "bg-transparent text-fg-muted hover:bg-negative-soft hover:text-negative",
   danger:
-    "bg-transparent text-[#ffb3b3] border-[rgba(255,160,160,0.45)] hover:bg-negative-soft hover:text-[#ffd6d6]",
+    "bg-negative-soft text-negative hover:bg-negative-soft hover:text-fg hover:border-line-strong",
 };
 
 /**

@@ -18,6 +18,7 @@ function categoryHierarchyLabel(
   return childLabel
 }
 import { Badge } from '../../components/ui/badge'
+import { useConfirm } from '../../components/ui/use-confirm'
 import { Button } from '../../components/ui/button'
 import { EmptyState } from '../../components/ui/empty-state'
 import { Panel } from '../../components/ui/panel'
@@ -30,6 +31,7 @@ export function CategoriesTab({
   onNewCategory,
 }: CategoriesTabProps): JSX.Element {
   const { t } = useTranslation()
+  const { ask, dialog } = useConfirm()
   const qc = useQueryClient()
 
   const {
@@ -122,11 +124,11 @@ export function CategoriesTab({
                   <td
                     style={c.parentId ? { paddingLeft: '2rem' } : undefined}
                   >
-                    {categoryHierarchyLabel(c, t)}
+                    {categoryDisplayName(c, t)}
                   </td>
                   <td>
                     <Badge
-                      variant={c.type === 'INCOME' ? 'positive' : 'negative'}
+                      variant={c.type === 'INCOME' ? 'positive' : 'neutral'}
                     >
                       {c.type === 'INCOME'
                         ? t('quickAdd.categoryType.INCOME')
@@ -135,19 +137,17 @@ export function CategoriesTab({
                   </td>
                   <td className="wm-table__actions">
                     <Button
-                      variant="danger"
+                      variant="remove"
                       size="sm"
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            t('categoriesTab.deleteConfirm', {
-                              name: categoryHierarchyLabel(c, t),
-                            }),
-                          )
-                        ) {
-                          deleteMut.mutate(c.id)
-                        }
-                      }}
+                      onClick={() =>
+                        ask({
+                          title: t('transactions.delete'),
+                          subject: categoryHierarchyLabel(c, t),
+                          body: t('categoriesTab.deleteConfirm'),
+                          confirmLabel: t('transactions.delete'),
+                          onConfirm: () => deleteMut.mutate(c.id),
+                        })
+                      }
                       disabled={deleteMut.isPending}
                     >
                       {t('transactions.delete')}
@@ -159,6 +159,7 @@ export function CategoriesTab({
           </table>
         </div>
       )}
+      {dialog}
     </Panel>
   )
 }

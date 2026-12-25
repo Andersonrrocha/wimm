@@ -18,6 +18,7 @@ import { PageHeader } from '../components/ui/page-header'
 import { DatePicker } from '../components/ui/date-picker'
 import { Select } from '../components/ui/select'
 import { Badge } from '../components/ui/badge'
+import { useConfirm } from '../components/ui/use-confirm'
 import { Button } from '../components/ui/button'
 import { EmptyState } from '../components/ui/empty-state'
 import { Field } from '../components/ui/field'
@@ -41,6 +42,7 @@ function defaultUntilDate(): string {
 
 export function RecurrencesPage(): JSX.Element {
   const { t, i18n } = useTranslation()
+  const { ask, dialog } = useConfirm()
   const dfLocale = useMemo(
     () => dateFnsLocaleForLang(i18n.language),
     [i18n.language],
@@ -196,7 +198,7 @@ export function RecurrencesPage(): JSX.Element {
   const activeCount = sorted.filter((r) => r.active).length
 
   return (
-    <div className="mx-auto flex max-w-container flex-col gap-6">
+    <div className="mx-auto flex max-w-container flex-col gap-3.5">
       <PageHeader
         eyebrow={t('recurrences.eyebrow')}
         title={t('recurrences.pageTitle')}
@@ -432,7 +434,7 @@ export function RecurrencesPage(): JSX.Element {
                       <td>{r.description}</td>
                       <td>
                         <Badge
-                          variant={r.kind === 'INCOME' ? 'positive' : 'negative'}
+                          variant={r.kind === 'INCOME' ? 'positive' : 'neutral'}
                         >
                           {r.kind === 'INCOME'
                             ? t('recurrences.kindIncome')
@@ -461,15 +463,17 @@ export function RecurrencesPage(): JSX.Element {
                       </td>
                       <td className="wm-table__actions">
                         <Button
-                          variant="danger"
+                          variant="remove"
                           size="sm"
-                          onClick={() => {
-                            if (
-                              window.confirm(t('recurrences.deleteConfirm'))
-                            ) {
-                              deleteMut.mutate(r.id)
-                            }
-                          }}
+                          onClick={() =>
+                            ask({
+                              title: t('recurrences.delete'),
+                              subject: `${r.description} · ${formatMoney(r.amount)}`,
+                              body: t('recurrences.deleteConfirm'),
+                              confirmLabel: t('recurrences.delete'),
+                              onConfirm: () => deleteMut.mutate(r.id),
+                            })
+                          }
                         >
                           {t('recurrences.delete')}
                         </Button>
@@ -482,6 +486,7 @@ export function RecurrencesPage(): JSX.Element {
           )}
         </div>
       </Panel>
+      {dialog}
     </div>
   )
 }

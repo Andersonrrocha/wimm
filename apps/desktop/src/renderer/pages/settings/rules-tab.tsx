@@ -13,6 +13,7 @@ import {
 } from '../../lib/category-label'
 import { Select } from '../../components/ui/select'
 import { Badge } from '../../components/ui/badge'
+import { useConfirm } from '../../components/ui/use-confirm'
 import { Button } from '../../components/ui/button'
 import { EmptyState } from '../../components/ui/empty-state'
 import { Field } from '../../components/ui/field'
@@ -21,6 +22,7 @@ import { Panel } from '../../components/ui/panel'
 
 export function RulesTab(): JSX.Element {
   const { t } = useTranslation()
+  const { ask, dialog } = useConfirm()
   const qc = useQueryClient()
   const matchTypeOptions = useMemo(
     () => [
@@ -238,13 +240,17 @@ export function RulesTab(): JSX.Element {
                     <td>{categoryDisplayName(r.category, t)}</td>
                     <td className="wm-table__actions">
                       <Button
-                        variant="danger"
+                        variant="remove"
                         size="sm"
-                        onClick={() => {
-                          if (window.confirm(t('rulesTab.deleteConfirm'))) {
-                            deleteMut.mutate(r.id)
-                          }
-                        }}
+                        onClick={() =>
+                          ask({
+                            title: t('transactions.delete'),
+                            subject: r.pattern,
+                            body: t('rulesTab.deleteConfirm'),
+                            confirmLabel: t('transactions.delete'),
+                            onConfirm: () => deleteMut.mutate(r.id),
+                          })
+                        }
                       >
                         {t('transactions.delete')}
                       </Button>
@@ -256,6 +262,7 @@ export function RulesTab(): JSX.Element {
           </div>
         )}
       </Panel>
+      {dialog}
     </div>
   )
 }

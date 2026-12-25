@@ -11,6 +11,16 @@ import {
 import type { Locale } from 'date-fns/locale'
 import { enUS } from 'date-fns/locale/en-US'
 
+/** Day before month in Portuguese: `24 dez`, `Dec 24`. */
+function dayPattern(locale: Locale): string {
+  return locale.code.startsWith('pt') ? 'd MMM' : 'MMM d'
+}
+
+/** `24 dez 2026`, `Dec 24, 2026`. */
+function fullDayPattern(locale: Locale): string {
+  return locale.code.startsWith('pt') ? 'd MMM yyyy' : 'MMM d, yyyy'
+}
+
 /** Canonical ISO (YYYY-MM-DD) used in query params and inputs. */
 export const ISO_DATE = 'yyyy-MM-dd'
 
@@ -39,7 +49,7 @@ export function formatShortDate(
 ): string {
   const d = value instanceof Date ? value : parseFlexibleDate(value)
   if (!d) return typeof value === 'string' ? value : ''
-  return format(d, 'MMM d', { locale })
+  return format(d, dayPattern(locale), { locale })
 }
 
 export function formatMediumDate(
@@ -48,7 +58,7 @@ export function formatMediumDate(
 ): string {
   const d = value instanceof Date ? value : parseFlexibleDate(value)
   if (!d) return typeof value === 'string' ? value : ''
-  return format(d, 'MMM d, yyyy', { locale })
+  return format(d, fullDayPattern(locale), { locale })
 }
 
 export function formatDateTime(
@@ -57,7 +67,7 @@ export function formatDateTime(
 ): string {
   const d = value instanceof Date ? value : parseFlexibleDate(value)
   if (!d) return typeof value === 'string' ? value : ''
-  return format(d, 'MMM d, yyyy · HH:mm', { locale })
+  return format(d, `${fullDayPattern(locale)} · HH:mm`, { locale })
 }
 
 /** Range presets used by reports and the dashboard. */

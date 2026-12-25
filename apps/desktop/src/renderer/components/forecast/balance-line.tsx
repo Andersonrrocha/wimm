@@ -30,6 +30,13 @@ const PAST_MS = 450
 const AHEAD_MS = 650
 
 const label = { fill: 'var(--wm-text-muted)', fontSize: 12 }
+/** Keeps a label readable where the line runs through it. */
+const halo = {
+  paintOrder: 'stroke',
+  stroke: 'var(--wm-bg)',
+  strokeWidth: 4,
+  strokeOpacity: 0.8,
+} as const
 
 /** The balance day by day, in steps: money moves on a date, not in between. */
 export function BalanceLine({
@@ -78,7 +85,11 @@ export function BalanceLine({
   return (
     <div role="img" aria-label={t('forecast.lineAria')} className="h-[210px] w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={points} margin={{ top: 20, right: 0, left: 0, bottom: 0 }}>
+        <ComposedChart
+          accessibilityLayer={false}
+          data={points}
+          margin={{ top: 20, right: 0, left: 0, bottom: 0 }}
+        >
           <defs>
             <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
               <stop offset={zeroAt ?? '0%'} stopColor="var(--wm-text)" />
@@ -100,8 +111,10 @@ export function BalanceLine({
             stroke="var(--wm-border-strong)"
             label={{
               ...label,
+              ...halo,
               value: formatCurrency(0),
-              position: 'insideBottomLeft',
+              // On the side of the axis that the line does not start on.
+              position: min < 0 && values[0] >= 0 ? 'insideTopLeft' : 'insideBottomLeft',
               offset: 4,
               dx: -4,
             }}
@@ -189,12 +202,13 @@ export function BalanceLine({
               label={({ viewBox }: { viewBox: { x: number; y: number } }) => (
                 // Below the line, unless that is where the dates are.
                 <text
-                  x={viewBox.x + (lowestIsLate ? 0 : 8)}
+                  x={viewBox.x + (lowestIsLate ? -10 : 8)}
                   y={viewBox.y + (Number(lowest.balance) <= 0 ? -6 : 24)}
                   textAnchor={lowestIsLate ? 'end' : 'start'}
                   fill="var(--wm-text)"
                   fontSize={13}
                   fontWeight={500}
+                  {...halo}
                 >
                   {formatCurrency(lowest.balance)}
                 </text>

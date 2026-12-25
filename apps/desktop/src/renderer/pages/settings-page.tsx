@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useOutletContext } from 'react-router-dom'
+import { shortcut } from '../lib/shortcut'
 import { PageHeader } from '../components/ui/page-header'
 import { Tabs } from '../components/ui/tabs'
 import type { QuickAddTab } from '../components/quick-add-modal'
@@ -22,11 +23,11 @@ export function SettingsPage(): JSX.Element {
   const [section, setSection] = useState<SectionId>('categories')
 
   return (
-    <div className="mx-auto flex max-w-container flex-col gap-6">
+    <div className="mx-auto flex max-w-container flex-col gap-3.5">
       <PageHeader
         eyebrow={t('settings.eyebrow')}
         title={t('settings.title')}
-        subtitle={t('settings.subtitle')}
+        subtitle={t('settings.subtitle', { shortcut: shortcut('K') })}
       />
 
       <Tabs

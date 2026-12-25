@@ -6,6 +6,9 @@ import {
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { useTranslation } from 'react-i18next'
+
+let openModals = 0
 
 interface ModalProps {
   open: boolean
@@ -18,7 +21,8 @@ interface ModalProps {
 
 /**
  * Modal primitive: fixed backdrop, ESC to close, click on backdrop closes,
- * initial focus on first focusable inside the modal, body scroll locked.
+ * focus starts inside (an `autoFocus` field wins), stays inside, and goes back
+ * to where it was; body scroll locked.
  * Renders via portal so stacking contexts above the app shell don't clip it.
  */
 export function Modal({
@@ -29,7 +33,13 @@ export function Modal({
   maxWidth,
   headerExtra,
 }: ModalProps): JSX.Element | null {
+  const { t } = useTranslation()
   const bodyRef = useRef<HTMLDivElement | null>(null)
+  const opener = useRef<Element | null>(null)
+  const wasOpen = useRef(false)
+  // Read while rendering: by the time an effect runs, `autoFocus` has moved it.
+  if (open && !wasOpen.current) opener.current = document.activeElement
+  wasOpen.current = open
 
   useEffect(() => {
     if (!open) return
@@ -43,7 +53,8 @@ export function Modal({
   useEffect(() => {
     if (!open) return
     const handler = (e: globalThis.KeyboardEvent): void => {
-      if (e.key === 'Escape') {
+      // A list that took this Escape may be gone before React hears of it.
+      if (e.key === 'Escape' && !e.defaultPrevented) {
         e.stopPropagation()
         onClose()
       }
@@ -55,11 +66,24 @@ export function Modal({
   useEffect(() => {
     if (!open) return
     const node = bodyRef.current
-    if (!node) return
+    if (!node || node.contains(document.activeElement)) return
     const first = node.querySelector<HTMLElement>(
       'input, select, textarea, button:not([data-wm-close])',
     )
     first?.focus()
+  }, [open])
+
+  // The page behind takes no focus while a dialog is over it.
+  useEffect(() => {
+    if (!open) return
+    const page = document.getElementById('root')
+    if (!page) return
+    openModals++
+    page.inert = true
+    return (): void => {
+      if (--openModals === 0) page.inert = false
+      if (opener.current instanceof HTMLElement) opener.current.focus()
+    }
   }, [open])
 
   const onBackdropClick = useCallback(
@@ -109,7 +133,7 @@ export function Modal({
             type="button"
             onClick={onClose}
             className="wm-modal__close"
-            aria-label="Close"
+            aria-label={t('common.close')}
             data-wm-close
           >
             ×

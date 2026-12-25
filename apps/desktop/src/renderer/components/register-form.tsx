@@ -90,7 +90,7 @@ export function RegisterForm({
           autoComplete="username"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
-          placeholder="John Doe"
+          placeholder={t('auth.usernamePlaceholder')}
           required
           minLength={3}
           maxLength={32}
@@ -104,7 +104,7 @@ export function RegisterForm({
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="you@example.com"
+          placeholder={t('auth.emailPlaceholder')}
           autoComplete="email"
         />
       </Field>
@@ -115,7 +115,6 @@ export function RegisterForm({
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           onFocus={() => setShowRules(true)}
-          placeholder="••••••••"
           autoComplete="new-password"
           minLength={8}
           maxLength={128}

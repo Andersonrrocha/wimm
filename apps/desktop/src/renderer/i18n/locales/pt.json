@@ -10,7 +10,7 @@
   "layout": {
     "add": "Adicionar",
     "signOut": "Sair",
-    "quickAddTitle": "Adicionar rápido (⌘/Ctrl + K)",
+    "quickAddTitle": "Adicionar rápido ({{shortcut}})",
     "logoHome": "Wimm — início",
     "logoAlt": "Wimm",
     "primaryNavAria": "Principal"
@@ -25,7 +25,9 @@
     "to": "Até",
     "pleaseWait": "Aguarde…",
     "dateRange": "Período",
-    "pickRange": "Escolher período"
+    "pickRange": "Escolher período",
+    "close": "Fechar",
+    "cancel": "Cancelar"
   },
   "auth": {
     "noAccountForEmail": "Não há conta cadastrada com este e-mail.",
@@ -56,12 +58,14 @@
     "inviteCode": "Código de convite",
     "inviteCodeHint": "Este servidor é só para convidados. Peça o código a quem administra.",
     "inviteInvalid": "Código de convite inválido, expirado ou já usado.",
-    "registrationClosed": "Este servidor não está aceitando novas contas."
+    "registrationClosed": "Este servidor não está aceitando novas contas.",
+    "emailPlaceholder": "voce@exemplo.com",
+    "usernamePlaceholder": "Seu nome"
   },
   "settings": {
     "eyebrow": "Organização",
     "title": "Configurações",
-    "subtitle": "Gerencie categorias, origens e regras de categorização. Use Adicionar no topo ou ⌘K em qualquer lugar para criar rapidamente.",
+    "subtitle": "Categorias, origens e regras de categorização. Para criar algo de qualquer tela, use Adicionar no menu ou {{shortcut}}.",
     "tabsAria": "Seções das configurações",
     "tabCategories": "Categorias",
     "tabSources": "Origens",
@@ -195,7 +199,7 @@
     "saveSource": "Salvar origem",
     "saving": "Salvando…",
     "couldNotSave": "Não foi possível salvar.",
-    "hintSaveShortcut": "Pressione ⌘/Ctrl + Enter para salvar.",
+    "hintSaveShortcut": "{{shortcut}} também salva.",
     "hintCategories": "As categorias classificam receitas e despesas.",
     "hintSources": "As origens indicam de onde vêm as transações.",
     "expense": "Despesa",
@@ -230,7 +234,9 @@
   },
   "datePicker": {
     "pickDate": "Escolher data",
-    "selectDate": "Selecionar data"
+    "selectDate": "Selecionar data",
+    "previousMonth": "Mês anterior",
+    "nextMonth": "Próximo mês"
   },
   "transactions": {
     "eyebrow": "Registro",
@@ -260,7 +266,7 @@
     "sourceCol": "Origem",
     "amount": "Valor",
     "delete": "Excluir",
-    "deleteConfirm": "Excluir esta transação?",
+    "deleteConfirm": "O lançamento sai do registro e dos relatórios. Não dá para desfazer.",
     "pagePrev": "Anterior",
     "pageNext": "Próximo",
     "pageOf": "Página {{page}} de {{totalPages}} · {{total}} no total",
@@ -272,7 +278,8 @@
     "noSource": "Sem origem",
     "projectedParens": "previsto",
     "showProjectedInstallments": "Mostrar parcelas previstas",
-    "showProjectedInstallmentsHint": "Importação de cartão: parcelas futuras marcadas como previstas. Lançamentos gerados por recorrência manual continuam visíveis."
+    "showProjectedInstallmentsHint": "Importação de cartão: parcelas futuras marcadas como previstas. Lançamentos gerados por recorrência manual continuam visíveis.",
+    "clearFilters": "Limpar filtros"
   },
   "transfers": {
     "bannerTitle": "Possíveis transferências entre suas contas: {{count}}",
@@ -304,7 +311,7 @@
     "subtitle": "Pré-visualize CSV, OFX ou PDF (Banrisul ou Cresol) e depois confirme no registro.",
     "eyebrow": "Em lote",
     "statementTitle": "Importar extrato",
-    "statementSubtitle": "Envie CSV, OFX/QFX ou PDF de extrato (Banrisul cartão ou Cresol conta; somente PDF com texto selecionável). As linhas são normalizadas, as regras de categorização são aplicadas e duplicados são ignorados por padrão.",
+    "statementSubtitle": "Escolha a conta e o arquivo do banco. Você confere tudo antes de salvar, e o que já foi importado fica de fora.",
     "uploadTitle": "Enviar arquivo",
     "needSource": "Precisa de uma nova origem?",
     "createOne": "Criar uma",
@@ -314,7 +321,7 @@
     "sourceGroupOther": "Outras origens",
     "creditCardImportDisclaimer": "As compras são importadas com a data de compra de cada linha. O ciclo de faturamento deste cartão definirá como elas entram no orçamento e no fluxo de caixa. Parcelamentos podem gerar obrigações futuras projetadas em um passo posterior.",
     "selectSource": "Selecione uma origem",
-    "fileLabel": "Arquivo (.csv, .ofx, .qfx, .pdf Banrisul/Cresol)",
+    "fileLabel": "Arquivo (CSV, OFX, QFX ou PDF do Banrisul e da Cresol)",
     "parserWarningsTitle": "Diagnósticos do analisador",
     "parserSeverity": {
       "info": "info",
@@ -330,7 +337,7 @@
     "selectNew": "Selecionar novas",
     "clearAll": "Limpar tudo",
     "colInclude": "Incl.",
-    "colMatch": "Match",
+    "colMatch": "Regra",
     "matchRule": "Regra",
     "matchAi": "IA {{confidence}}%",
     "saveAsRule": "Salvar como regra",
@@ -410,25 +417,26 @@
       "sync": "Sincronizar do Meu Pluggy",
       "syncing": "Sincronizando…",
       "syncFailed": "Falha na sincronização."
-    }
+    },
+    "pickFile": "Arraste o arquivo ou clique para escolher"
   },
   "recurrences": {
     "title": "Recorrências",
     "eyebrow": "Automação",
     "pageTitle": "Transações recorrentes",
-    "pageSubtitle": "As regras ficam no servidor. A geração materializa transações até uma data; linhas geradas nunca são sobrescritas.",
-    "generateTitle": "Gerar transações",
-    "generateSubtitle": "Crie transações reais a partir de regras ativas até a data indicada.",
+    "pageSubtitle": "O que se repete todo mês, semana ou ano. O WIMM cria os lançamentos até a data que você escolher e não altera os que já existem.",
+    "generateTitle": "Criar lançamentos",
+    "generateSubtitle": "A partir das regras ativas, até a data indicada.",
     "until": "Até (inclusivo)",
     "ruleScope": "Somente esta regra (opcional)",
     "allRules": "Todas as regras ativas",
     "scopeAria": "Escopo",
-    "generating": "Gerando…",
-    "generate": "Gerar",
+    "generating": "Criando…",
+    "generate": "Criar",
     "materializeSuccess": "Criada(s) {{count}} transação(ões).",
     "materializeError": "Falha ao gerar.",
     "newRuleTitle": "Nova regra",
-    "newRuleSubtitle": "Modelos que geram transações recorrentes em uma agenda.",
+    "newRuleSubtitle": "Aluguel, salário, assinaturas: cadastre uma vez.",
     "kind": "Tipo",
     "amount": "Valor",
     "description": "Descrição",
@@ -456,7 +464,7 @@
     "colStart": "Início",
     "colEnds": "Término",
     "delete": "Excluir",
-    "deleteConfirm": "Excluir esta regra? As transações geradas permanecem no registro.",
+    "deleteConfirm": "Os lançamentos já criados por esta regra continuam no registro.",
     "kindExpense": "Despesa",
     "kindIncome": "Receita",
     "endNever": "Nunca",
@@ -490,7 +498,7 @@
       "savingsHint": "Líquido ÷ Receitas"
     },
     "monthlyPerformance": "Desempenho mensal",
-    "monthlyPerformanceSub": "Receitas vs. despesas, linha líquida acumulada no ano",
+    "monthlyPerformanceSub": "Receitas, despesas e saldo de cada mês",
     "trendYearAria": "Ano do gráfico",
     "year": "Ano",
     "newShort": "Nova",
@@ -514,13 +522,13 @@
       "cumulative": "Acumulado"
     },
     "commitments": {
-      "title": "Compromissos futuros (previsão)",
-      "subtitle": "Impacto de caixa pela data de vencimento no cartão e pelas recorrências ativas—não pela data da compra.",
+      "title": "Compromissos futuros",
+      "subtitle": "Recorrências e parcelas do cartão, no mês em que vencem. Compras à vista na fatura aberta não entram.",
       "monthAria": "Mês da previsão",
       "recurringExpense": "Recorrências (despesa)",
       "recurringIncome": "Recorrências (receita)",
       "cardInstallments": "Parcelas no cartão",
-      "totalExpense": "Total de saídas previstas",
+      "totalExpense": "Recorrências + parcelas",
       "byCard": "Por cartão",
       "none": "Nada previsto neste mês."
     }
@@ -571,7 +579,7 @@
     "createFirst": "Criar a primeira",
     "name": "Nome",
     "type": "Tipo",
-    "deleteConfirm": "Excluir \"{{name}}\"?"
+    "deleteConfirm": "Os lançamentos ficam sem categoria, e as regras que usam esta categoria são apagadas. Não dá para desfazer."
   },
   "sourcesTab": {
     "title": "Origens",
@@ -582,7 +590,7 @@
     "createFirst": "Criar a primeira",
     "name": "Nome",
     "type": "Tipo",
-    "deleteConfirm": "Excluir \"{{name}}\"?",
+    "deleteConfirm": "Os lançamentos continuam no registro, mas ficam sem origem. Não dá para desfazer.",
     "billingCycleCol": "Ciclo",
     "billingCycleValue": "Fech. {{closing}} · Venc. {{due}}",
     "billingCycleIncomplete": "Defina fechamento e vencimento"
@@ -613,7 +621,7 @@
     "colMatch": "Correspondência",
     "colPattern": "Padrão",
     "colCategory": "Categoria",
-    "deleteConfirm": "Excluir esta regra?"
+    "deleteConfirm": "As próximas importações deixam de usar esta regra."
   },
   "guest": {
     "language": "Idioma"

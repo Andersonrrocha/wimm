@@ -19,7 +19,7 @@ export interface GlassEngine {
 
 const MAX_PLATES = 24
 const MAX_PIXELS = 5e6
-const BLUR_SCALE = 7
+const BLUR_SCALE = 4
 
 const VERTEX = `#version 300 es
 void main(){gl_Position=vec4(vec2(gl_VertexID%2*4-1,gl_VertexID/2*4-1),0,1);}`
@@ -27,45 +27,43 @@ void main(){gl_Position=vec4(vec2(gl_VertexID%2*4-1,gl_VertexID/2*4-1),0,1);}`
 const HEAD = `#version 300 es
 precision highp float;out vec4 o;uniform vec2 R;`
 
-// Dusk behind mountains. Below the first screen the ridges go on, with warm mist
-// in the valleys, so there is always something for the glass to bend.
+// The last light behind three quiet ridges. One glow and a few long edges: enough
+// for the glass to bend, never enough to compete with what is written on it.
 const SCENE = `${HEAD}uniform float VH,Y;
 float h1(float n){return fract(sin(n*127.1)*43758.5453);}
 float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-float ns(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(h1(i),h1(i+1.),f);}
-float ridge(float x,float s){return ns(x+s)*.62+ns(x*2.3+s*1.7)*.26+ns(x*5.9+s*3.1)*.12;}
+float ns(float x){float i=floor(x),f=fract(x);f=f*f*f*(f*(f*6.-15.)+10.);return mix(h1(i),h1(i+1.),f);}
+float ridge(float x,float s){return ns(x+s)*.8+ns(x*2.1+s*1.7)*.2;}
 void main(){
   vec2 px=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y+Y),p=px/VH;float asp=R.x/VH;
-  vec2 sun=vec2(asp*.665,.085);float ds=distance(p,sun);
-  vec3 top=vec3(.050,.060,.125),mid=vec3(.21,.12,.20),hor=vec3(.86,.36,.17);
-  vec3 nearc=vec3(.050,.046,.082),farc=vec3(.55,.22,.20),warm=vec3(.85,.30,.12);
-  float y=clamp((p.y+.06)/.24,0.,1.);
-  vec3 c=mix(mix(top,mid,smoothstep(0.,.62,y)),hor,smoothstep(.45,1.05,y)*.75);
-  c+=vec3(.95,.36,.12)*exp(-ds*5.)*.55;
-  c=mix(c,vec3(1.,.72,.42),smoothstep(.0405,.0390,ds));
-  for(int i=0;i<6;i++){float f=float(i),t=f/5.;
-    float amp=.13+.05*sin(f*2.1),x=p.x*(1.5-.12*f),s=f*7.3+2.;
-    float r=.135+t*t*.52+t*.20+amp*.45-amp*ridge(x,s);
-    float sl=(ns(x+s+.05)-ns(x+s-.05))*6.2;
-    float lit=(.14+.10*clamp(sl*clamp((sun.x-p.x)*2.,-1.,1.)*-1.,-1.,1.))*exp(-(p.y-r)*16.);
-    vec3 l=mix(farc,nearc,pow(t,.6))+warm*lit*(1.-t*.55);
-    c=mix(c,l,smoothstep(-.0012,.0012,p.y-r));}
-  float k0=floor((p.y-.855)/.26);
-  for(int j=-1;j<=1;j++){float k=k0+float(j);if(k<1.)continue;
-    float x=p.x*(.85+.15*sin(k*1.7)),s=k*5.1+40.,r=.855+k*.26+.058-.13*ridge(x,s);
-    c=mix(c,vec3(.40,.16,.16),.62*exp(-max(r-p.y,0.)*11.));
-    vec3 l=mix(vec3(.16,.080,.105),nearc,clamp((p.y-r)*6.,0.,1.))+warm*.10*exp(-max(p.y-r,0.)*30.);
-    c=mix(c,l,smoothstep(-.0012,.0012,p.y-r));}
-  c+=(h2(px)-.5)*.012;o=vec4(c,1);}`
+  vec2 sun=vec2(asp*.70,.43),e=(p-sun)*vec2(.60,1.35);float ds=length(e);
+  vec3 c=mix(vec3(.042,.050,.088),vec3(.118,.100,.158),smoothstep(-.05,.48,p.y));
+  c+=vec3(.66,.320,.180)*exp(-ds*ds*21.)*.50+vec3(.22,.088,.110)*exp(-ds*ds*3.6)*.55;
+  for(int i=0;i<3;i++){float f=float(i),t=f*.5;
+    float x=p.x*(1.05-.18*f),s=f*7.3+3.,r=.50+f*.17-(.15-.02*f)*ridge(x,s)+.03*f;
+    float dx=p.x-sun.x,lit=exp(-dx*dx*(2.2+f))*exp(-max(p.y-r,0.)*(9.+4.*f));
+    vec3 l=mix(vec3(.128,.098,.146),vec3(.050,.050,.078),t)+vec3(.185,.095,.092)*lit*(1.-t*.7);
+    float w=.009-.0065*t;c=mix(c,l,smoothstep(-w,w,p.y-r));}
+  // Further down the page: night, with a faint light now on one side, now on the other.
+  float far=smoothstep(.80,1.35,p.y);c=mix(c,vec3(.050,.050,.080),far*.7);
+  float k0=floor((p.y-.95)/.80);
+  for(int j=-1;j<=1;j++){float k=k0+float(j);if(k<0.)continue;
+    float side=mod(k,2.);vec2 g=(p-vec2(asp*mix(.28,.80,side),1.30+k*.80))*vec2(.62,1.3);
+    c+=mix(vec3(.050,.058,.112),vec3(.130,.066,.066),side)*exp(-dot(g,g)*7.);}
+  c+=(h2(px)-.5)*.010;o=vec4(c,1);}`
 
 const BLUR = `${HEAD}uniform sampler2D T;uniform vec2 D;
 void main(){vec2 u=gl_FragCoord.xy/R;vec3 s=vec3(0);float w=0.;
-for(int i=-8;i<=8;i++){float g=exp(-float(i*i)/28.);s+=texture(T,u+D*float(i)/R).rgb*g;w+=g;}
+for(int i=-8;i<=8;i++){float g=exp(-float(i*i)/16.);s+=texture(T,u+D*float(i)/R).rgb*g;w+=g;}
 o=vec4(s/w,1);}`
 
 // Each plate is a distance; a smooth minimum joins them, so plates that get close
 // melt together and plates that part keep a neck for a moment, like drops.
+//
+// The glass is thin: it lifts what is behind it instead of covering it. What keeps
+// text readable is the ceiling on its brightness (CEIL), not a dark tint.
 const PLATES = `${HEAD}uniform sampler2D S,B;uniform float DPR,K;uniform int N;uniform vec4 Q[${MAX_PLATES}];
+const float CEIL=.31;
 float box(vec2 p,vec4 q){vec2 h=q.zw*.5;float r=min(20.,min(h.x,h.y));vec2 a=abs(p-q.xy-h)-h+r;return length(max(a,0.))+min(max(a.x,a.y),0.)-r;}
 float smin(float a,float b,float k){if(k<.5)return min(a,b);float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
 float map(vec2 p){float d=1e4;for(int i=0;i<N;i++)d=smin(d,box(p,Q[i]),K);return d;}
@@ -73,19 +71,25 @@ void main(){
   vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y)/DPR,sz=R/DPR;
   #define UV(q) vec2((q).x/sz.x,1.-(q).y/sz.y)
   float d=map(p);vec3 bg=texture(S,UV(p)).rgb;
-  bg*=1.-exp(-max(map(p-vec2(0,9)),0.)/15.)*.42*smoothstep(-1.,1.,d);
+  bg*=1.-exp(-max(map(p-vec2(0,7)),0.)/20.)*.30*smoothstep(-1.,1.,d);
   vec3 c=bg;
   if(d<1.){
-    float b=clamp(1.+d/17.,0.,1.);vec2 n=vec2(0);
+    float b=clamp(1.+d/30.,0.,1.);vec2 n=vec2(0);
     if(b>0.){n=vec2(map(p+vec2(.8,0))-map(p-vec2(.8,0)),map(p+vec2(0,.8))-map(p-vec2(0,.8)));n/=max(length(n),1e-3);}
-    vec2 q=p-n*pow(b,2.2)*30.;
-    vec3 g=mix(texture(B,UV(q)).rgb,texture(S,UV(q)).rgb,pow(b,3.)*.55);
-    g=mix(g*1.12,vec3(.060,.050,.070),.64*(1.-b*b*.42));
-    float f=dot(n,normalize(vec2(-.55,-.84)));
-    float spec=.13+.62*pow(max(f,0.),2.4)+.30*pow(max(-f,0.),3.);
-    g+=smoothstep(1.35,0.,abs(d+1.1))*spec*vec3(1.,.93,.88)*.80;
-    g+=pow(b,3.)*max(f,0.)*.075;g*=1.-b*b*max(-f,0.)*.22;
-    c=mix(bg,g,smoothstep(.7,-.7,d));
+    // The edge is a lens: it pulls in what lies inside, red a little less than blue.
+    float bend=b*b;vec2 q=p-n*bend*58.,s=n*bend*2.6;
+    vec3 soft=vec3(texture(B,UV(q+s)).r,texture(B,UV(q)).g,texture(B,UV(q-s)).b);
+    vec3 crisp=vec3(texture(S,UV(q+s)).r,texture(S,UV(q)).g,texture(S,UV(q-s)).b);
+    vec3 g=mix(soft,crisp,.18+bend*.7);
+    float y=dot(g,vec3(.299,.587,.114));g=mix(vec3(y),g,1.20)*1.14+vec3(.022,.021,.025);
+    y=dot(g,vec3(.299,.587,.114));float knee=CEIL*.68;
+    if(y>knee)g*=(knee+(CEIL-knee)*(1.-exp(-(y-knee)/(CEIL-knee))))/y;
+    // Light from the top left: a hairline where it lands, a fainter one where it leaves.
+    float f=dot(n,normalize(vec2(-.50,-.87)));
+    float spec=.10+.62*pow(max(f,0.),3.)+.34*pow(max(-f,0.),4.);
+    g+=smoothstep(1.,0.,abs(d+.8))*spec*vec3(1.,.95,.91)*.72;
+    g+=pow(b,4.)*(max(f,0.)*.070+max(-f,0.)*.030);
+    c=mix(bg,g,smoothstep(.6,-.6,d));
   }
   o=vec4(c+(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/160.,1);}`
 

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { Source, SourceType } from '@wimm/shared'
 import { apiClient } from '../../lib/api-client'
 import { Badge, type BadgeVariant } from '../../components/ui/badge'
+import { useConfirm } from '../../components/ui/use-confirm'
 import { Button } from '../../components/ui/button'
 import { EmptyState } from '../../components/ui/empty-state'
 import { Panel } from '../../components/ui/panel'
@@ -21,6 +22,7 @@ interface SourcesTabProps {
 
 export function SourcesTab({ onNewSource }: SourcesTabProps): JSX.Element {
   const { t } = useTranslation()
+  const { ask, dialog } = useConfirm()
   const qc = useQueryClient()
 
   const sourceTypeLabel = (type: SourceType): string =>
@@ -108,17 +110,17 @@ export function SourcesTab({ onNewSource }: SourcesTabProps): JSX.Element {
                   </td>
                   <td className="wm-table__actions">
                     <Button
-                      variant="danger"
+                      variant="remove"
                       size="sm"
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            t('sourcesTab.deleteConfirm', { name: s.name }),
-                          )
-                        ) {
-                          deleteMut.mutate(s.id)
-                        }
-                      }}
+                      onClick={() =>
+                        ask({
+                          title: t('transactions.delete'),
+                          subject: s.name,
+                          body: t('sourcesTab.deleteConfirm'),
+                          confirmLabel: t('transactions.delete'),
+                          onConfirm: () => deleteMut.mutate(s.id),
+                        })
+                      }
                       disabled={deleteMut.isPending}
                     >
                       {t('transactions.delete')}
@@ -130,6 +132,7 @@ export function SourcesTab({ onNewSource }: SourcesTabProps): JSX.Element {
           </table>
         </div>
       )}
+      {dialog}
     </Panel>
   )
 }

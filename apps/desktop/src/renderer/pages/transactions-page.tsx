@@ -39,6 +39,7 @@ import { dateFnsLocaleForLang } from '../lib/date-fns-locale'
 import { formatDateTime, formatShortDate, toIsoDate } from '../lib/dates'
 import { formatTransactionDescriptionForDisplay } from '../lib/format-transaction-description'
 import { cn } from '../lib/cn'
+import { useConfirm } from '../components/ui/use-confirm'
 
 type OutletCtx = {
   openQuickAdd: (tab?: QuickAddTab) => void
@@ -58,8 +59,12 @@ function formatMoney(amount: string): string {
   })
 }
 
+const rowSubject = (description: string, amount: string): string =>
+  `${description} · ${formatMoney(amount)}`
+
 export function TransactionsPage(): JSX.Element {
   const { t, i18n } = useTranslation()
+  const { ask, dialog } = useConfirm()
   const dfLocale = useMemo(
     () => dateFnsLocaleForLang(i18n.language),
     [i18n.language],
@@ -109,8 +114,9 @@ export function TransactionsPage(): JSX.Element {
       params.categoryId = categoryId
     }
     if (sourceId) params.sourceId = sourceId
+    if (kind !== 'ALL') params.kind = kind
     return params
-  }, [page, from, to, categoryId, sourceId, showProjectedInstallments])
+  }, [page, from, to, categoryId, sourceId, kind, showProjectedInstallments])
 
   const { data: list, isLoading, error } = useQuery({
     queryKey: ['transactions', queryParams],
@@ -183,10 +189,6 @@ export function TransactionsPage(): JSX.Element {
   )
 
   const items = list?.items ?? []
-  const filtered = useMemo(() => {
-    if (kind === 'ALL') return items
-    return items.filter((t) => t.kind === kind)
-  }, [items, kind])
 
   const sourceNameById = useMemo(() => {
     const m = new Map<string, string>()
@@ -200,6 +202,14 @@ export function TransactionsPage(): JSX.Element {
   }, [list])
 
   const resetPage = (): void => setPage(1)
+
+  const hasFilters = categoryId !== '' || sourceId !== '' || kind !== 'ALL'
+  const clearFilters = (): void => {
+    setCategoryId('')
+    setSourceId('')
+    setKind('ALL')
+    resetPage()
+  }
 
   const monthShortcutOptions = useMemo(() => {
     const now = new Date()
@@ -287,13 +297,13 @@ export function TransactionsPage(): JSX.Element {
         })
 
   return (
-    <div className="mx-auto flex max-w-container flex-col gap-6">
+    <div className="mx-auto flex max-w-container flex-col gap-3.5">
       <PageHeader
         eyebrow={t('transactions.eyebrow')}
         title={t('transactions.title')}
         subtitle={subtitle}
         actions={
-          <Button variant="primary" onClick={() => openQuickAdd('transaction')}>
+          <Button onClick={() => openQuickAdd('transaction')}>
             <Plus className="size-4 shrink-0" strokeWidth={2.25} aria-hidden />
             {t('transactions.newTransaction')}
           </Button>
@@ -396,10 +406,13 @@ export function TransactionsPage(): JSX.Element {
           <div
             role="group"
             aria-label={t('transactions.kindFilterAria')}
-            className="flex gap-1.5"
+            className="flex items-center gap-1.5"
           >
             {(['ALL', 'INCOME', 'EXPENSE'] as const).map((k) => (
-              <Chip key={k} active={kind === k} onClick={() => setKind(k)}>
+              <Chip key={k} active={kind === k} onClick={() => {
+                  setKind(k)
+                  resetPage()
+                }}>
                 {k === 'ALL'
                   ? t('transactions.kindAll')
                   : k === 'INCOME'
@@ -407,6 +420,11 @@ export function TransactionsPage(): JSX.Element {
                     : t('transactions.kindExpense')}
               </Chip>
             ))}
+            {hasFilters ? (
+              <Button variant="subtle" size="sm" onClick={clearFilters}>
+                {t('transactions.clearFilters')}
+              </Button>
+            ) : null}
           </div>
         </div>
       </Panel>
@@ -420,12 +438,18 @@ export function TransactionsPage(): JSX.Element {
           <p className="p-[18px] text-wm-sm text-fg-muted">
             {t('common.loading')}
           </p>
-        ) : filtered.length === 0 ? (
+        ) : items.length === 0 ? (
           <EmptyState className="p-6">
             <span>{t('transactions.noMatch')}</span>
-            <Button variant="primary" onClick={() => openQuickAdd('transaction')}>
-              {t('transactions.addTransaction')}
-            </Button>
+            {hasFilters ? (
+              <Button variant="primary" onClick={clearFilters}>
+                {t('transactions.clearFilters')}
+              </Button>
+            ) : (
+              <Button variant="primary" onClick={() => openQuickAdd('transaction')}>
+                {t('transactions.addTransaction')}
+              </Button>
+            )}
           </EmptyState>
         ) : (
           <div className="overflow-auto">
@@ -441,7 +465,7 @@ export function TransactionsPage(): JSX.Element {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((row) => {
+                {items.map((row) => {
                   const isIncome = row.kind === 'INCOME'
                   const isTransfer = row.transferId != null
                   const displayDescription = formatTransactionDescriptionForDisplay(
@@ -451,7 +475,7 @@ export function TransactionsPage(): JSX.Element {
                   )
                   return (
                     <tr key={row.id}>
-                      <td className="wm-muted">
+                      <td className="wm-muted whitespace-nowrap">
                         {formatDateTime(row.occurredAt, dfLocale)}
                       </td>
                       <td>
@@ -517,12 +541,15 @@ export function TransactionsPage(): JSX.Element {
                             size="sm"
                             className="mr-1.5"
                             onClick={() => {
-                              if (
-                                row.transferId &&
-                                window.confirm(t('transfers.unlinkConfirm'))
-                              ) {
-                                unlinkMut.mutate(row.transferId)
-                              }
+                              const { transferId } = row
+                              if (!transferId) return
+                              ask({
+                                title: t('transfers.unlink'),
+                                subject: rowSubject(displayDescription, row.amount),
+                                body: t('transfers.unlinkConfirm'),
+                                confirmLabel: t('transfers.unlink'),
+                                onConfirm: () => unlinkMut.mutate(transferId),
+                              })
                             }}
                             disabled={unlinkMut.isPending}
                           >
@@ -530,13 +557,17 @@ export function TransactionsPage(): JSX.Element {
                           </Button>
                         )}
                         <Button
-                          variant="danger"
+                          variant="remove"
                           size="sm"
-                          onClick={() => {
-                            if (window.confirm(t('transactions.deleteConfirm'))) {
-                              deleteMut.mutate(row.id)
-                            }
-                          }}
+                          onClick={() =>
+                            ask({
+                              title: t('transactions.delete'),
+                              subject: rowSubject(displayDescription, row.amount),
+                              body: t('transactions.deleteConfirm'),
+                              confirmLabel: t('transactions.delete'),
+                              onConfirm: () => deleteMut.mutate(row.id),
+                            })
+                          }
                           disabled={deleteMut.isPending}
                         >
                           {t('transactions.delete')}
@@ -580,6 +611,7 @@ export function TransactionsPage(): JSX.Element {
           </div>
         )}
       </Panel>
+      {dialog}
     </div>
   )
 }

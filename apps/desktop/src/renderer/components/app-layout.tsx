@@ -25,6 +25,7 @@ import wimmLogo from '../assets/images/wimm-logo.png'
 import { useAuth } from '../context/auth-context'
 import { useGlassStage } from '../glass/glass-surface'
 import { announceEntrance, prefersReducedMotion } from '../glass/motion'
+import { shortcut } from '../lib/shortcut'
 import { QuickAddModal, type QuickAddTab } from './quick-add-modal'
 import { Button } from './ui/button'
 
@@ -36,8 +37,6 @@ const NAV: { to: string; labelKey: string; icon: LucideIcon; end?: boolean }[] =
   { to: '/recurrences', labelKey: 'nav.recurrences', icon: Repeat },
   { to: '/settings', labelKey: 'nav.settings', icon: Settings },
 ]
-const LINK_HEIGHT = 42
-const LINK_GAP = 2
 
 const LEAVE_MS = 110
 
@@ -94,7 +93,7 @@ export function AppLayout(): JSX.Element {
         <Button
           variant="primary"
           onClick={() => openQuickAdd('transaction')}
-          title={t('layout.quickAddTitle')}
+          title={t('layout.quickAddTitle', { shortcut: shortcut('K') })}
           aria-label={t('layout.add')}
           className="h-10 shrink-0"
         >
@@ -104,7 +103,7 @@ export function AppLayout(): JSX.Element {
             className="wm-rail__wide ml-0.5 rounded-xs bg-black/20 px-1.5 py-1 font-sans text-[0.7rem] font-semibold leading-none"
             aria-hidden
           >
-            ⌘ K
+            {shortcut('K')}
           </kbd>
         </Button>
         <RailLinks />
@@ -167,15 +166,15 @@ function RailLinks(): JSX.Element {
           className="wm-rail__pill"
           data-dir={direction.current}
           style={{
-            top: active * (LINK_HEIGHT + LINK_GAP),
-            bottom: (NAV.length - 1 - active) * (LINK_HEIGHT + LINK_GAP),
+            top: `calc(${active} * var(--link-step))`,
+            bottom: `calc(${NAV.length - 1 - active} * var(--link-step))`,
           }}
         />
       ) : null}
       {NAV.map(({ to, labelKey, icon: Icon, end }) => (
         <NavLink key={to} to={to} end={end} className="wm-rail__link" title={t(labelKey)}>
           <Icon className="size-[18px] shrink-0" strokeWidth={1.75} aria-hidden />
-          <span className="max-[1119px]:sr-only">{t(labelKey)}</span>
+          <span className="wm-rail__name">{t(labelKey)}</span>
         </NavLink>
       ))}
     </nav>

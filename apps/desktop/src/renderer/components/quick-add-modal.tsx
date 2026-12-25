@@ -15,6 +15,7 @@ import {
 } from '../lib/category-label'
 import { fromIsoDate, toIsoDate } from '../lib/dates'
 import { cn } from '../lib/cn'
+import { shortcut } from '../lib/shortcut'
 import { Modal } from './ui/modal'
 import { Tabs } from './ui/tabs'
 import { Select } from './ui/select'
@@ -59,25 +60,27 @@ export function QuickAddModal({
       title={t('quickAdd.modalTitle')}
       maxWidth={620}
     >
-      <Tabs value={tab} onValueChange={(v) => setTab(v as QuickAddTab)} defaultValue={tab}>
-        <Tabs.List ariaLabel={t('quickAdd.tabsAria')}>
-          <Tabs.Trigger value="transaction">
-            {t('quickAdd.tabTransaction')}
-          </Tabs.Trigger>
-          <Tabs.Trigger value="category">{t('quickAdd.tabCategory')}</Tabs.Trigger>
-          <Tabs.Trigger value="source">{t('quickAdd.tabSource')}</Tabs.Trigger>
-        </Tabs.List>
+      <div className="flex flex-col gap-4">
+        <Tabs value={tab} onValueChange={(v) => setTab(v as QuickAddTab)} defaultValue={tab}>
+          <Tabs.List ariaLabel={t('quickAdd.tabsAria')}>
+            <Tabs.Trigger value="transaction">
+              {t('quickAdd.tabTransaction')}
+            </Tabs.Trigger>
+            <Tabs.Trigger value="category">{t('quickAdd.tabCategory')}</Tabs.Trigger>
+            <Tabs.Trigger value="source">{t('quickAdd.tabSource')}</Tabs.Trigger>
+          </Tabs.List>
 
-        <Tabs.Panel value="transaction">
-          <TransactionForm onDone={onClose} />
-        </Tabs.Panel>
-        <Tabs.Panel value="category">
-          <CategoryForm onDone={onClose} />
-        </Tabs.Panel>
-        <Tabs.Panel value="source">
-          <SourceForm onDone={onClose} />
-        </Tabs.Panel>
-      </Tabs>
+          <Tabs.Panel value="transaction">
+            <TransactionForm onDone={onClose} />
+          </Tabs.Panel>
+          <Tabs.Panel value="category">
+            <CategoryForm onDone={onClose} />
+          </Tabs.Panel>
+          <Tabs.Panel value="source">
+            <SourceForm onDone={onClose} />
+          </Tabs.Panel>
+        </Tabs>
+      </div>
     </Modal>
   )
 }
@@ -224,7 +227,7 @@ function TransactionForm({ onDone }: { onDone: () => void }): JSX.Element {
           </span>
         ) : (
           <span className="text-wm-xs text-fg-soft">
-            {t('quickAdd.hintSaveShortcut')}
+            {t('quickAdd.hintSaveShortcut', { shortcut: shortcut('Enter') })}
           </span>
         )}
         <Button
